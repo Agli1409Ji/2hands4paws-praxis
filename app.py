@@ -13,7 +13,6 @@ st.markdown("""
     .main-header { color: #16a085; font-size: 2.2rem; font-weight: bold; margin-bottom: 0px; }
     .sub-header { color: #2c3e50; font-size: 1.1rem; margin-bottom: 25px; }
     
-    /* Schöne Kachel-Optik */
     .praxis-card {
         background-color: #f8fbfb;
         border: 2px solid #16a085;
@@ -22,30 +21,21 @@ st.markdown("""
         margin-bottom: 15px;
         color: #2c3e50;
     }
-    .praxis-card h3 {
-        color: #16a085;
-        margin-top: 0;
-    }
-    .praxis-card p {
-        color: #34495e;
-        font-size: 0.95rem;
-    }
+    .praxis-card h3 { color: #16a085; margin-top: 0; }
+    .praxis-card p { color: #34495e; font-size: 0.95rem; line-height: 1.5; }
     
-    /* Große Aktions-Buttons */
     div.stButton > button {
         width: 100%;
-        background-color: #16a085;
+        background-color: #16a085 !important;
         color: white !important;
-        font-size: 1.1rem;
-        font-weight: bold;
-        padding: 12px 20px;
-        border-radius: 8px;
-        border: none;
-        transition: 0.3s;
+        font-size: 1.1rem !important;
+        font-weight: bold !important;
+        padding: 12px 20px !important;
+        border-radius: 8px !important;
+        border: none !important;
     }
     div.stButton > button:hover {
-        background-color: #117a65;
-        color: white !important;
+        background-color: #117a65 !important;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -61,7 +51,6 @@ with col_title:
 st.markdown("---")
 st.markdown("#### Bitte wählen Sie das gewünschte Praxis-Modul:")
 
-# Zwei große Spalten für die Kacheln
 col1, col2 = st.columns(2)
 
 with col1:
@@ -79,7 +68,10 @@ with col1:
         try:
             st.switch_page("pages/1_Futterrechner.py")
         except Exception:
-            st.error("Datei 'pages/1_Futterrechner.py' wurde noch nicht gefunden. Bitte prüfen Sie die Schreibweise im Ordner 'pages'.")
+            try:
+                st.switch_page("1_Futterrechner.py")
+            except Exception as e:
+                st.error(f"Fehler beim Öffnen: {e}")
 
 with col2:
     st.markdown("""
@@ -96,9 +88,10 @@ with col2:
         try:
             st.switch_page("pages/2_Labor_Dolmetscher.py")
         except Exception:
-            st.error("Datei 'pages/2_Labor_Dolmetscher.py' wurde noch nicht gefunden. Bitte prüfen Sie die Schreibweise im Ordner 'pages'.")
+            try:
+                st.switch_page("2_Labor_Dolmetscher.py")
+            except Exception as e:
+                st.error(f"Fehler beim Öffnen: {e}")
 
 st.markdown("<br><br>", unsafe_allow_html=True)
-
-# Vorschau auf kommende Module
 st.caption("Weitere Module in Vorbereitung: 🌿 Phyto-, Moor- & Mykotherapie • ⚖️ Kot- & Darmsanierungs-Manager • 🦴 KI-Gangbildanalyse")
