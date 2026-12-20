@@ -1,4 +1,5 @@
 import streamlit as st
+import streamlit.components.v1 as components
 import pandas as pd
 import json
 import os
@@ -340,7 +341,31 @@ with tab1:
 
     # Druckansicht
     st.write("")
-    if st.button("🖨️ Diesen Plan drucken / als PDF speichern"):
+    # ==========================================
+# DRUCK- & PDF-SCHALTFLÄCHE (FUNKTIONSFÄHIG)
+# ==========================================
+st.markdown("---")
+
+druck_script = """
+<div style="text-align: center; margin: 20px 0;">
+    <button onclick="window.parent.print()" style="
+        background-color: #16a085;
+        color: white;
+        font-size: 1.1rem;
+        font-weight: bold;
+        padding: 12px 28px;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.15);
+        transition: 0.2s;
+    " onmouseover="this.style.backgroundColor='#117a65'" onmouseout="this.style.backgroundColor='#16a085'">
+        🖨️ Diesen Plan drucken / als PDF speichern
+    </button>
+</div>
+"""
+components.html(druck_script, height=80)
+
         st.markdown("<script>window.print();</script>", unsafe_allow_html=True)
 
 # ----------------- TAB 2: DATENBANK-VERWALTUNG -----------------
