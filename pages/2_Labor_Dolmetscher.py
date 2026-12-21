@@ -26,11 +26,36 @@ st.markdown("""
     }
 
     /* DRUCKANSICHT: Blendet Navigation, Tabs, Sidebar und Knöpfe aus */
+    css
+    /* DRUCKANSICHT: Blendet Navigation, Menüs, iFrames und Buttons komplett aus */
     @media print {
         header, footer, [data-testid="stSidebar"], [data-testid="stHeader"], 
-        .stTabs [role="tablist"], .no-print, button, .stButton, textarea, [data-testid="stTextArea"],
-        .main-header, .sub-header {
+        .stTabs [role="tablist"], .no-print, button, .stButton, textarea, 
+        [data-testid="stTextArea"], iframe, div[data-testid="stCustomComponentV1"] {
             display: none !important;
+            visibility: hidden !important;
+            height: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+        body, .main, .block-container {
+            background: white !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            color: black !important;
+        }
+        .halter-brief, .praxis-card {
+            border: none !important;
+            box-shadow: none !important;
+            padding: 0 !important;
+            margin: 0 !important;
+        }
+        @page {
+            size: A4 portrait;
+            margin: 15mm 15mm 15mm 15mm;
+        }
+    }
+
         }
         body, .main, .block-container {
             background: white !important;
@@ -218,28 +243,32 @@ with tab_bericht:
     )
 
     # Druck-Button (öffnet sofort den Druckdialog)
-    st.markdown('<div class="no-print" style="margin-top: 15px; margin-bottom: 25px;">', unsafe_allow_html=True)
     druck_script = """
-    <div>
-        <button onclick="window.parent.print()" style="
-            background-color: #16a085;
-            color: white;
-            font-size: 1.15rem;
-            font-weight: bold;
-            padding: 14px 28px;
-            border: none;
-            border-radius: 8px;
-            cursor: pointer;
-            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
-            transition: 0.2s;
-        " onmouseover="this.style.backgroundColor='#117a65'" onmouseout="this.style.backgroundColor='#16a085'">
-            🖨️ Halter-Bericht drucken / als PDF speichern
-        </button>
-        <span style="margin-left: 15px; font-size: 0.9rem; color: #7f8c8d;">(Alternativ im Browser einfach Strg + P drücken)</span>
-    </div>
-    """
-    components.html(druck_script, height=65)
-    st.markdown('</div>', unsafe_allow_html=True)
+<style>
+    @media print {
+        .druck-button-container { display: none !important; }
+    }
+</style>
+<div class="druck-button-container" style="margin: 15px 0;">
+    <button onclick="window.parent.print()" style="
+        background-color: #16a085;
+        color: white;
+        font-size: 1rem;
+        font-weight: bold;
+        padding: 10px 22px;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+    ">
+        🖨️ Halter-Bericht drucken / als PDF speichern
+    </button>
+    <span style="margin-left: 15px; color: #7f8c8d; font-size: 0.9rem;">
+        (Alternativ im Browser einfach Strg + P drücken)
+    </span>
+</div>
+"""
+components.html(druck_script, height=60)
+
 
     # Auswertung generieren
     befund_punkte = []
