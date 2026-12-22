@@ -8,36 +8,42 @@ st.set_page_config(
     layout="wide"
 )
 
-# Styling: Praxis-Design und CSS für sauberen Ausdruck
+# Sauberes CSS: Verhindert Code-Fragmente und isoliert den Ausdruck perfekt
 st.markdown("""
 <style>
     .main-header { color: #16a085; font-size: 2.2rem; font-weight: bold; margin-bottom: 0px; }
     .sub-header { color: #2c3e50; font-size: 1.1rem; margin-bottom: 20px; }
-    .section-title { color: #16a085; border-bottom: 2px solid #16a085; padding-bottom: 5px; margin-top: 15px; margin-bottom: 15px; font-weight: bold; font-size: 1.2rem; }
     
     .praxis-card {
         background-color: #ffffff;
         border: 2px solid #16a085;
         border-radius: 8px;
         padding: 30px;
-        margin-top: 15px;
+        margin-top: 10px;
         color: #2c3e50;
         box-shadow: 0 2px 6px rgba(0,0,0,0.06);
     }
-    .therapie-box {
+    .therapie-kasten {
         background-color: #f2fcf9;
         border-left: 5px solid #16a085;
         padding: 10px 15px;
         margin: 8px 0;
         border-radius: 4px;
     }
+    .hinweis-kasten {
+        background-color: #f9fbfb;
+        border-left: 4px solid #7f8c8d;
+        padding: 12px;
+        border-radius: 4px;
+        font-style: italic;
+    }
 
-    /* DRUCKANSICHT: Blendet alles aus, AUSSER dem Halter-Brief */
+    /* DRUCKANSICHT: Blendet alles rigoros aus, AUSSER dem reinen Praxisbrief */
     @media print {
         header, footer, [data-testid="stSidebar"], [data-testid="stHeader"], 
         .stTabs [role="tablist"], .no-print, button, .stButton, textarea, 
         [data-testid="stTextArea"], iframe, div[data-testid="stCustomComponentV1"],
-        div.element-container:has(iframe) {
+        div.element-container:has(iframe), .main-header, .sub-header {
             display: none !important;
             visibility: hidden !important;
             height: 0 !important;
@@ -86,225 +92,234 @@ with st.sidebar:
     p_labor = st.selectbox("Labor-Dienstleister", ["Idexx Laboratories", "Laboklin", "Synlab / Antech", "Inhouse / Sonstiges"])
     p_datum = st.date_input("Befunddatum", value=date.today())
 
-# ----------------- HAUPTBEREICH (TABS) -----------------
+# ----------------- TABS -----------------
 tab_organ, tab_allergie, tab_bericht = st.tabs([
     "🩸 Organprofile, Hormone & Blutbild",
     "🔬 Allergiescan (Umwelt & Futter)",
     "📄 Personalisierter Halter-Bericht"
 ])
 
-# SPEICHER FÜR DIAGNOSEN & THERAPIEN
 befunde_organ = []
-therapie_empfehlungen = []
+therapien_organ = []
 
-# =========================================================
+# =========================================================================
 # TAB 1: ORGANPROFILE, HORMONE & BLUTBILD
-# =========================================================
+# =========================================================================
 with tab_organ:
-    st.markdown('<div class="section-title">1. Nierenprofil & Elektrolyte</div>', unsafe_allow_html=True)
+    st.markdown("### 🧪 Laborwerte eingeben & bewerten")
+    
+    # 1. Niere
+    st.markdown("#### 1. Nierenprofil & Elektrolyte")
     col1, col2, col3, col4 = st.columns(4)
     with col1:
-        krea = st.number_input("Kreatinin (mg/dl)", min_value=0.0, max_value=15.0, value=1.2, step=0.1)
+        st_rea = st.selectbox("Kreatinin", ["Normal", "Erhöht (Azotämie)", "Erniedrigt"])
+        if "Erhöht" in st_rea:
+            befunde_organ.append("Kreatinin erhöht: Verdacht auf Niereninsuffizienz (CNI/AKI) oder Dehydration.")
+            therapien_organ.append("Nierenunterstützung: Phosphatarmes Futter, hochwertige Proteine, SUC (Solidago/Ubichinon/Coenzyme), Nierentee.")
     with col2:
-        harnstoff = st.number_input("Harnstoff / BUN (mg/dl)", min_value=0.0, max_value=250.0, value=22.0, step=1.0)
+        st_sdma = st.selectbox("SDMA (Frühmarker)", ["Normal", "Erhöht (> 14 µg/dl)", "Stark erhöht (> 20 µg/dl)"])
+        if "Erhöht" in st_sdma:
+            befunde_organ.append("SDMA erhöht: Früher Indikator für verminderte glomeruläre Filtrationsrate.")
+            therapien_organ.append("Frühe Nierendiätetik: Ausreichende Hydratation, Omega-3-Fettsäuren (Lachsöl) zur Entzündungshemmung.")
     with col3:
-        sdma = st.number_input("SDMA (µg/dl)", min_value=0.0, max_value=100.0, value=11.0, step=0.5)
+        st_bun = st.selectbox("Harnstoff (BUN)", ["Normal", "Erhöht", "Erniedrigt"])
+        if "Erhöht" in st_bun:
+            befunde_organ.append("Harnstoff erhöht: Renale Dysfunktion oder proteinreiche Fütterung / Magenblutung.")
     with col4:
-        phos = st.number_input("Phosphat (mmol/l)", min_value=0.0, max_value=10.0, value=1.1, step=0.1)
+        st_phos = st.selectbox("Phosphat", ["Normal", "Erhöht (Hyperphosphatämie)", "Erniedrigt"])
+        if "Erhöht" in st_phos:
+            befunde_organ.append("Phosphat erhöht: Mangelnde renale Ausscheidung.")
+            therapien_organ.append("Phosphatbinder einsetzen (z. B. Ipakitine, Calciumcarbonat zum Futter).")
 
-    # Nieren-Grenzwerte
-    krea_max = 1.4 if p_art == "Hund" else 1.9
-    harn_max = 30.0 if p_art == "Hund" else 35.0
-    if sdma > 14.0 or krea > krea_max or harnstoff > harn_max:
-        befunde_organ.append(f"**Nierenfunktion auffällig:** SDMA ({sdma} µg/dl), Kreatinin ({krea} mg/dl) oder Harnstoff ({harnstoff} mg/dl) liegen über der Labornorm.")
-        therapie_empfehlungen.append("Renale Entlastung: Phytotherapie zur Nephronförderung (Solidago virgaurea, Lespedeza capitata), Feuchtigkeitszufuhr optimieren, Phosphatgehalt der Ration streng überwachen.")
-
-    st.markdown('<div class="section-title">2. Leber- & Gallenprofil</div>', unsafe_allow_html=True)
+    # 2. Leber & Galle
+    st.markdown("#### 2. Leber- & Gallenprofil")
     col1, col2, col3, col4 = st.columns(4)
     with col1:
-        alt = st.number_input("ALT / GPT (U/l)", min_value=0.0, max_value=2000.0, value=45.0, step=1.0)
+        st_alt = st.selectbox("ALT / GPT", ["Normal", "Erhöht (Hepatozellulär)", "Stark erhöht"])
+        if "Erhöht" in st_alt:
+            befunde_organ.append("ALT erhöht: Hinweis auf Leberzellschädigung / Hepatitis.")
+            therapien_organ.append("Leberschutz: Mariendistel (Silymarin), Artischocke, Vitamin-B-Komplex.")
     with col2:
-        gldh = st.number_input("GLDH (U/l)", min_value=0.0, max_value=200.0, value=4.5, step=0.5)
+        st_gldh = st.selectbox("GLDH", ["Normal", "Erhöht"])
+        if "Erhöht" in st_gldh:
+            befunde_organ.append("GLDH erhöht: Schwerere Leberzellnekrose.")
+            therapien_organ.append("Hepatoprotektiva, hochverdauliche Proteine, fettreduzierte Schonkost.")
     with col3:
-        ap = st.number_input("Alkalische Phosphatase (U/l)", min_value=0.0, max_value=2000.0, value=55.0, step=1.0)
+        st_ap = st.selectbox("Alkalische Phosphatase (AP)", ["Normal", "Erhöht (Cholestase / Cushing)", "Stark erhöht"])
+        if "Erhöht" in st_ap:
+            befunde_organ.append("AP erhöht: Hinweis auf Cholestase, Knochenstoffwechsel oder Hyperadrenokortizismus.")
     with col4:
-        bili = st.number_input("Bilirubin gesamt (mg/dl)", min_value=0.0, max_value=15.0, value=0.2, step=0.05)
+        st_bili = st.selectbox("Bilirubin", ["Normal", "Erhöht (Ikterus)", "Stark erhöht"])
+        if "Erhöht" in st_bili:
+            befunde_organ.append("Bilirubin erhöht: Gallengangsstauung oder Hämolyse.")
 
-    alt_max = 110.0 if p_art == "Hund" else 130.0
-    if alt > alt_max or gldh > 12.0 or ap > 150.0:
-        befunde_organ.append(f"**Leberzellbelastung:** Erhöhung von ALT ({alt} U/l), GLDH ({gldh} U/l) oder AP ({ap} U/l).")
-        therapie_empfehlungen.append("Hepatische Unterstützung: Mariendistel-Extrakt (Silymarin zur Membranstabilisierung), Artischocke zur Cholerese, Zink-Supplementierung, leicht verdauliches Protein.")
-
-    st.markdown('<div class="section-title">3. Pankreas, Magen-Darm & Entzündungsparameter</div>', unsafe_allow_html=True)
+    # 3. Pankreas & Magen-Darm
+    st.markdown("#### 3. Bauchspeicheldrüse & Magen-Darm")
     col1, col2, col3, col4 = st.columns(4)
     with col1:
-        pli = st.number_input("spec cPL / fPL (µg/l)", min_value=0.0, max_value=1500.0, value=120.0, step=10.0)
+        st_pli = st.selectbox("spec cPL / fPL (PLI)", ["Normal", "Grenzwertig", "Erhöht (Pankreatitis)"])
+        if "Erhöht" in st_pli:
+            befunde_organ.append("Spezifische Pankreaslipase erhöht: Akute oder chronische Pankreatitis.")
+            therapien_organ.append("Pankreatitis-Management: Strenge Fettrestriktion (< 10-12 % i.Tr.), leicht verdauliche Schonkost, Pankreas-Enzyme bei Bedarf.")
     with col2:
-        tli = st.number_input("TLI (µg/l)", min_value=0.0, max_value=100.0, value=25.0, step=1.0)
+        st_tli = st.selectbox("TLI (Trypsin-Like)", ["Normal", "Erniedrigt (EPI)", "Erhöht"])
+        if "Erniedrigt" in st_tli:
+            befunde_organ.append("TLI erniedrigt: Exokrine Pankreasinsuffizienz (EPI).")
+            therapien_organ.append("Substitution mit Verdauungsenzymen (Almazyme o.ä.) zu jeder Mahlzeit.")
     with col3:
-        if p_art == "Hund":
-            crp = st.number_input("CRP (mg/l) - Hund", min_value=0.0, max_value=100.0, value=4.0, step=0.5)
-            if crp > 10.0:
-                befunde_organ.append(f"**Akute/Subakute Entzündung:** CRP erhöht mit {crp} mg/l.")
-                therapie_empfehlungen.append("Antientzündliche Begleitung: Omega-3-Fettsäuren (EPA/DHA), Weihrauch (Boswellia), Darmschleimhaut-Regeneration.")
-        else:
-            saa = st.number_input("SAA (mg/l) - Katze", min_value=0.0, max_value=200.0, value=2.0, step=0.5)
-            if saa > 5.0:
-                befunde_organ.append(f"**Akute Phase-Reaktion:** SAA erhöht mit {saa} mg/l.")
-                therapie_empfehlungen.append("Entzündungshemmung und Ursachenabklärung (Katze).")
+        st_b12 = st.selectbox("Vitamin B12", ["Normal", "Erniedrigt", "Erhöht"])
+        if "Erniedrigt" in st_b12:
+            befunde_organ.append("Vitamin B12 erniedrigt: Hinweis auf Resorptionsstörung im Ileum oder Dysbiose.")
+            therapien_organ.append("Vitamin B12 hochdosiert oral oder subkutan substituieren (z. B. Methylcobalamin).")
     with col4:
-        b12 = st.number_input("Vitamin B12 (pg/ml)", min_value=0.0, max_value=2000.0, value=450.0, step=20.0)
+        st_fols = st.selectbox("Folsäure", ["Normal", "Erniedrigt", "Erhöht (SIBO/Dysbiose)"])
+        if "Erhöht" in st_fols:
+            befunde_organ.append("Folsäure erhöht: Hinweis auf bakterielle Fehlbesiedlung des Dünndarms (SIBO/Dysbiose).")
+            therapien_organ.append("Darmsanierung: Prä- und Probiotika, mikrobiologische Darmanalyse.")
 
-    pli_cut = 200.0 if p_art == "Hund" else 3.5
-    if pli > pli_cut:
-        befunde_organ.append(f"**Pankreasspezifische Belastung:** spec PL mit {pli} µg/l über dem Grenzwert.")
-        therapie_empfehlungen.append("Pankreas-Management: Strenge Fettbegrenzung der Ration (< 10-12% i.Tr.), Verteilung auf mehrere kleine Mahlzeiten, B-Vitamin-Substitution.")
-
-    st.markdown('<div class="section-title">4. Schilddrüsen- & Hormonprofil</div>', unsafe_allow_html=True)
-    col1, col2, col3, col4, col5 = st.columns(5)
+    # 4. Akute Entzündung
+    st.markdown("#### 4. Akute-Phase-Proteine / Entzündung")
+    col1, col2 = st.columns(2)
     with col1:
-        t4 = st.number_input("T4 gesamt (µg/dl)", min_value=0.0, max_value=15.0, value=2.1, step=0.1)
+        st_crp = st.selectbox("CRP (Hund)", ["Normal (< 10 mg/l)", "Mäßig erhöht (10-40 mg/l)", "Hochgradig erhöht (> 40 mg/l)"])
+        if "erhöht" in st_crp:
+            befunde_organ.append("C-reaktives Protein (CRP) erhöht: Signifikante systemische Entzündungsreaktion.")
+            therapien_organ.append("Ganzheitliche Entzündungshemmung: Weihrauch (Boswellia), Kurkuma, Omega-3-Fettsäuren.")
     with col2:
-        ft4 = st.number_input("Freies T4 (pmol/l)", min_value=0.0, max_value=60.0, value=18.0, step=0.5)
-    with col3:
-        t3 = st.number_input("T3 gesamt (ng/ml)", min_value=0.0, max_value=5.0, value=0.9, step=0.05)
-    with col4:
-        tsh = st.number_input("cTSH (ng/ml)", min_value=0.0, max_value=5.0, value=0.18, step=0.02)
-    with col5:
-        cortisol = st.number_input("Basal-Cortisol (µg/dl)", min_value=0.0, max_value=15.0, value=2.5, step=0.2)
+        st_saa = st.selectbox("SAA (Katze)", ["Normal", "Erhöht (Akute Entzündung)", "Stark erhöht"])
+        if "Erhöht" in st_saa:
+            befunde_organ.append("Serum-Amyloid A (SAA) erhöht: Akute Phase-Reaktion bei der Katze.")
+            therapien_organ.append("Fokus auf Schmerzfreiheit, Infektions- & Entzündungsmanagement.")
 
-    if p_art == "Hund" and (t4 < 1.3 or (t4 < 1.5 and tsh > 0.4)):
-        befunde_organ.append(f"**Schilddrüsenunterfunktion (Verdacht SDU / Euthyroid Sick):** T4 liegt bei {t4} µg/dl (TSH: {tsh} ng/ml).")
-        therapie_empfehlungen.append("Schilddrüsen-Support: Ausreichende Selen- und Zinkversorgung für die T4-T3-Konversion, Jodstatus über Seealgenmehl exakt einstellen, ggf. tierärztliche Hormonsubstitution prüfen.")
-    elif p_art == "Katze" and t4 > 3.9:
-        befunde_organ.append(f"**Schilddrüsenüberfunktion (Verdacht Feline Hyperthyreose):** T4 erhöht mit {t4} µg/dl.")
-        therapie_empfehlungen.append("Feline Schilddrüsenbegleitung: Strikt jodarme Fütterung, Herz- und Nierenmonitoring.")
-
-    st.markdown('<div class="section-title">5. Großes Blutbild (Hämatologie)</div>', unsafe_allow_html=True)
-    col1, col2, col3, col4, col5 = st.columns(5)
+    # 5. Hormone
+    st.markdown("#### 5. Endokrinologie & Hormone")
+    col1, col2, col3 = st.columns(3)
     with col1:
-        ery = st.number_input("Erythrozyten (T/l)", min_value=0.0, max_value=15.0, value=6.8, step=0.1)
+        st_t4 = st.selectbox("Gesamt-T4", ["Normal", "Erniedrigt (Schilddrüsenunterfunktion?)", "Erhöht (Hyperthyreose Katze)"])
+        if "Erniedrigt" in st_t4:
+            befunde_organ.append("Gesamt-T4 erniedrigt: Hinweis auf Hypothyreose oder Non-Thyroidal Illness.")
+        elif "Erhöht" in st_t4:
+            befunde_organ.append("Gesamt-T4 erhöht: Verdacht auf feline Hyperthyreose.")
+            therapien_organ.append("Hyperthyreose: Jodarme Fütterung, L-Carnitin, tierärztliche Thyreostatika-Abklärung.")
     with col2:
-        hkt = st.number_input("Hämatokrit (%)", min_value=0.0, max_value=75.0, value=44.0, step=1.0)
+        st_ft4 = st.selectbox("Freies T4 (fT4) / TSH", ["Normal", "fT4 erniedrigt / TSH erhöht", "fT4 erhöht"])
+        if "erniedrigt" in st_ft4:
+            befunde_organ.append("fT4 erniedrigt / TSH erhöht: Bestätigung einer primären Hypothyreose beim Hund.")
+            therapien_organ.append("Schilddrüsensupport: Selen, Zink, L-Tyrosin; ggf. tierärztliche Substitution mit Levothyroxin.")
     with col3:
-        hb = st.number_input("Hämoglobin (g/dl)", min_value=0.0, max_value=25.0, value=15.5, step=0.2)
-    with col4:
-        leuko = st.number_input("Leukozyten (G/l)", min_value=0.0, max_value=50.0, value=8.5, step=0.2)
-    with col5:
-        thrombo = st.number_input("Thrombozyten (G/l)", min_value=0.0, max_value=900.0, value=280.0, step=10.0)
+        st_cort = st.selectbox("Basal-Cortisol", ["Normal", "Erniedrigt (< 2 µg/dl - V.a. Morbus Addison)", "Erhöht (Stress / Cushing)"])
+        if "Erniedrigt" in st_cort:
+            befunde_organ.append("Basal-Cortisol erniedrigt: Verdacht auf Hypoadrenokortizismus (Morbus Addison) - ACTH-Stimulationstest ratsam.")
+            therapien_organ.append("Addison-Abklärung: Elektrolyte strikt überwachen (Na/K-Quotient).")
 
-    if hkt < 35.0 or ery < 5.0:
-        befunde_organ.append(f"**Anämie-Anzeichen:** Hämatokrit ({hkt} %) und/oder Erythrozyten ({ery} T/l) erniedrigt.")
-        therapie_empfehlungen.append("Blutbildungsförderung: Vitamin B-Komplex, Eisen, hochwertige Proteinquellen, Nierenfunktion überprüfen.")
+    # 6. Hämatologie (Großes Blutbild)
+    st.markdown("#### 6. Großes Blutbild (Hämatologie)")
+    col1, col2, col3 = st.columns(3)
+    with col1:
+        st_ery = st.selectbox("Erythrozyten / Hämatokrit", ["Normal", "Erniedrigt (Anämie)", "Erhöht (Polyglobulie / Exsikkose)"])
+        if "Anämie" in st_ery:
+            befunde_organ.append("Erythrozyten/Hämatokrit erniedrigt: Anämie (regenerativ oder nicht-regenerativ abklären).")
+            therapien_organ.append("Blutbildungsunterstützung: Eisen (Chelatform), B-Vitamine (B12, Folsäure), Kupfer.")
+    with col2:
+        st_leuko = st.selectbox("Leukozyten", ["Normal", "Erhöht (Leukozytose / Entzündung)", "Erniedrigt (Leukopenie)"])
+        if "Erhöht" in st_leuko:
+            befunde_organ.append("Leukozytose: Immunantwort auf bakterielle Infektion, Entzündung oder Stressleukogramm.")
+            therapien_organ.append("Immunmodulation: Propolis, Echinacea, Vitalpilze (z. B. Coriolus).")
+    with col3:
+        st_thrombo = st.selectbox("Thrombozyten", ["Normal", "Erniedrigt (Thrombozytopenie)", "Erhöht"])
+        if "Erniedrigt" in st_thrombo:
+            befunde_organ.append("Thrombozytopenie: Blutungsrisiko beachten, Ursachenklärung (immunmediiert, Zeckenerkrankung).")
 
-# =========================================================
-# TAB 2: ALLERGIESCAN (UMWELT & FUTTERMITTEL)
-# =========================================================
+# =========================================================================
+# TAB 2: ALLERGIESCAN
+# =========================================================================
+allergie_stufen = ["0 (negativ)", "+ (geringgradig)", "++ (mittelgradig)", "+++ (hochgradig)"]
+reaktionen_allergie = []
+
 with tab_allergie:
-    st.markdown("Bewertungsskala: **0** = negativ | **+** = geringgradig | **++** = mittelgradig | **+++** = hochgradig")
-    reaktions_skala = ["0", "+", "++", "+++"]
-    allergie_funde = []
+    st.markdown("### 🔬 Umfassender Allergiescan (IgE / IgG)")
+    st.caption("Veterinärmedizinische Bewertung: 0 = negativ, + = geringgradig, ++ = mittelgradig, +++ = hochgradig")
+    
+    st.markdown("#### A. Milben & Insekten")
+    col1, col2, col3, col4 = st.columns(4)
+    with col1:
+        a_fumi = st.selectbox("Futtermilben (Tyroglyphus)", allergie_stufen)
+        if a_fumi != "0 (negativ)": reaktionen_allergie.append(("Futtermilben", a_fumi, "Trockenfutter strikt meiden, Nassfutter oder Frischfütterung bevorzugen."))
+    with col2:
+        a_hdmi = st.selectbox("Hausstaubmilben (Dermatophagoides)", allergie_stufen)
+        if a_hdmi != "0 (negativ)": reaktionen_allergie.append(("Hausstaubmilben", a_hdmi, "Schlafplätze bei min. 60°C waschen, Milbenspray auf Neemölbasis nutzen."))
+    with col3:
+        a_floh = st.selectbox("Flohspeichel", allergie_stufen)
+        if a_floh != "0 (negativ)": reaktionen_allergie.append(("Flohspeichel", a_floh, "Konsequente Flohprophylaxe unabdingbar."))
+    with col4:
+        a_muecke = st.selectbox("Mücken / Kriebelmücken", allergie_stufen)
+        if a_muecke != "0 (negativ)": reaktionen_allergie.append(("Mückenstiche", a_muecke, "Repellentien auf pflanzlicher Basis anwenden."))
 
-    st.markdown('<div class="section-title">1. Milben & Parasiten</div>', unsafe_allow_html=True)
-    c1, c2, c3, c4 = st.columns(4)
-    with c1:
-        a_futt = st.selectbox("Futtermilben (Acarus/Tyrophagus)", reaktions_skala, index=0)
-    with c2:
-        a_haus = st.selectbox("Hausstaubmilben (Dermatophagoides)", reaktions_skala, index=0)
-    with c3:
-        a_floh = st.selectbox("Flohspeichel (Ctenocephalides)", reaktions_skala, index=0)
-    with c4:
-        a_muecke = st.selectbox("Mücken / Kriebelmücken", reaktions_skala, index=0)
+    st.markdown("#### B. Pollen & Schimmelpilze")
+    col1, col2, col3, col4 = st.columns(4)
+    with col1:
+        a_graes = st.selectbox("Gräser- & Wiesenpollen", allergie_stufen)
+        if a_graes != "0 (negativ)": reaktionen_allergie.append(("Gräserpollen", a_graes, "Nach Spaziergängen Pfoten mit lauwarmem Wasser abspülen."))
+    with col2:
+        a_baeum = st.selectbox("Baumpollen (Birke/Hasel)", allergie_stufen)
+        if a_baeum != "0 (negativ)": reaktionen_allergie.append(("Baumpollen", a_baeum, "Saisonale Unterstützung mit Quercetin und Schwarzkümmelöl."))
+    with col3:
+        a_kraeut = st.selectbox("Kräuterpollen (Beifuß/Wegerich)", allergie_stufen)
+        if a_kraeut != "0 (negativ)": reaktionen_allergie.append(("Kräuterpollen", a_kraeut, "Hautbarriere mit Omega-3 und Zink stärken."))
+    with col4:
+        a_schimm = st.selectbox("Schimmelpilze (Alternaria/Aspergillus)", allergie_stufen)
+        if a_schimm != "0 (negativ)": reaktionen_allergie.append(("Schimmelpilze", a_schimm, "Feuchte Waldgebiete im Herbst meiden, Wohnräume lüften."))
 
-    st.markdown('<div class="section-title">2. Schimmelpilze & Sporen</div>', unsafe_allow_html=True)
-    c1, c2, c3, c4 = st.columns(4)
-    with c1:
-        a_alt = st.selectbox("Alternaria alternata", reaktions_skala, index=0)
-    with c2:
-        a_asp = st.selectbox("Aspergillus fumigatus", reaktions_skala, index=0)
-    with c3:
-        a_clad = st.selectbox("Cladosporium", reaktions_skala, index=0)
-    with c4:
-        a_pen = st.selectbox("Penicillium", reaktions_skala, index=0)
+    st.markdown("#### C. Futterproteine (Fleisch & Fisch)")
+    col1, col2, col3, col4 = st.columns(4)
+    with col1:
+        a_rind = st.selectbox("Rindfleisch", allergie_stufen)
+        if a_rind != "0 (negativ)": reaktionen_allergie.append(("Rindfleisch", a_rind, "Rind komplett aus dem Speiseplan eliminieren."))
+    with col2:
+        a_huhn = st.selectbox("Huhn / Geflügel", allergie_stufen)
+        if a_huhn != "0 (negativ)": reaktionen_allergie.append(("Geflügel/Huhn", a_huhn, "Geflügel und Geflügelfett meiden."))
+    with col3:
+        a_lamm = st.selectbox("Lammfleisch", allergie_stufen)
+        if a_lamm != "0 (negativ)": reaktionen_allergie.append(("Lamm", a_lamm, "Lammprotein eliminieren."))
+    with col4:
+        a_fisch = st.selectbox("Lachs / Meeresfisch", allergie_stufen)
+        if a_fisch != "0 (negativ)": reaktionen_allergie.append(("Fisch (Lachs)", a_fisch, "Fischöle durch Algenöl ersetzen."))
 
-    st.markdown('<div class="section-title">3. Baum- & Gräserpollen</div>', unsafe_allow_html=True)
-    c1, c2, c3 = st.columns(3)
-    with c1:
-        a_frueh = st.selectbox("Frühblüher (Birke, Hasel, Erle)", reaktions_skala, index=0)
-    with c2:
-        a_spaet = st.selectbox("Spätblüher (Esche, Eiche, Buche)", reaktions_skala, index=0)
-    with c3:
-        a_graes = st.selectbox("Gräser & Kräuter (Wiese, Wegerich, Beifuß)", reaktions_skala, index=0)
+    st.markdown("#### D. Kohlenhydrate & Beilagen")
+    col1, col2, col3, col4 = st.columns(4)
+    with col1:
+        a_weiz = st.selectbox("Weizen / Gluten", allergie_stufen)
+        if a_weiz != "0 (negativ)": reaktionen_allergie.append(("Weizen/Gluten", a_weiz, "Strikte glutenfreie Kost einhalten."))
+    with col2:
+        a_soja = st.selectbox("Soja", allergie_stufen)
+        if a_soja != "0 (negativ)": reaktionen_allergie.append(("Soja", a_soja, "Verstecktes Soja in Fertigfuttermitteln meiden."))
+    with col3:
+        a_mais = st.selectbox("Mais", allergie_stufen)
+        if a_mais != "0 (negativ)": reaktionen_allergie.append(("Mais", a_mais, "Maisfreie Rationen wählen."))
+    with col4:
+        a_milch = st.selectbox("Kuhmilchprodukte", allergie_stufen)
+        if a_milch != "0 (negativ)": reaktionen_allergie.append(("Milchprodukte", a_milch, "Keinen Hüttenkäse, Joghurt oder Quark füttern."))
 
-    st.markdown('<div class="section-title">4. Futtermittel-Proteine</div>', unsafe_allow_html=True)
-    c1, c2, c3, c4 = st.columns(4)
-    with c1:
-        f_rind = st.selectbox("Rindfleisch", reaktions_skala, index=0)
-        f_huhn = st.selectbox("Huhn / Geflügel", reaktions_skala, index=0)
-        f_pute = st.selectbox("Pute", reaktions_skala, index=0)
-    with c2:
-        f_lamm = st.selectbox("Lamm / Schaf", reaktions_skala, index=0)
-        f_schwein = st.selectbox("Schwein", reaktions_skala, index=0)
-        f_pferd = st.selectbox("Pferd", reaktions_skala, index=0)
-    with c3:
-        f_ente = st.selectbox("Ente", reaktions_skala, index=0)
-        f_kanin = st.selectbox("Kaninchen", reaktions_skala, index=0)
-        f_wild = st.selectbox("Hirsch / Wild", reaktions_skala, index=0)
-    with c4:
-        f_fisch = st.selectbox("Lachs / Fisch", reaktions_skala, index=0)
-        f_ei = st.selectbox("Hühnerei", reaktions_skala, index=0)
-        f_milch = st.selectbox("Kuhmilch / Kasein", reaktions_skala, index=0)
-
-    st.markdown('<div class="section-title">5. Futtermittel-Kohlenhydrate & Saaten</div>', unsafe_allow_html=True)
-    c1, c2, c3, c4 = st.columns(4)
-    with c1:
-        f_weiz = st.selectbox("Weizen / Gluten", reaktions_skala, index=0)
-        f_mais = st.selectbox("Mais", reaktions_skala, index=0)
-    with c2:
-        f_soja = st.selectbox("Soja", reaktions_skala, index=0)
-        f_reis = st.selectbox("Reis", reaktions_skala, index=0)
-    with c3:
-        f_kart = st.selectbox("Kartoffel", reaktions_skala, index=0)
-        f_gerste = st.selectbox("Gerste", reaktions_skala, index=0)
-    with c4:
-        f_hafer = st.selectbox("Hafer", reaktions_skala, index=0)
-
-    # Allergien auswerten
-    allergie_liste = [
-        ("Futtermilben", a_futt), ("Hausstaubmilben", a_haus), ("Flohspeichel", a_floh), ("Mücken", a_muecke),
-        ("Alternaria", a_alt), ("Aspergillus", a_asp), ("Cladosporium", a_clad), ("Penicillium", a_pen),
-        ("Frühblüher-Pollen", a_frueh), ("Spätblüher-Pollen", a_spaet), ("Gräser & Kräuter", a_graes),
-        ("Rind", f_rind), ("Huhn", f_huhn), ("Pute", f_pute), ("Lamm", f_lamm), ("Schwein", f_schwein),
-        ("Pferd", f_pferd), ("Ente", f_ente), ("Kaninchen", f_kanin), ("Wild/Hirsch", f_wild),
-        ("Lachs/Fisch", f_fisch), ("Vollei", f_ei), ("Kuhmilch", f_milch), ("Weizen/Gluten", f_weiz),
-        ("Mais", f_mais), ("Soja", f_soja), ("Reis", f_reis), ("Kartoffel", f_kart), ("Gerste", f_gerste), ("Hafer", f_hafer)
-    ]
-
-    reaktive_allergene = [f"{item} ({reakt})" for item, reakt in allergie_liste if reakt != "0"]
-    if reaktive_allergene:
-        allergie_funde = reaktive_allergene
-        therapie_empfehlungen.append("Allergie-Management: Striktes Allergenmeiden der positiv getesteten Komponenten. Darmsanierung zur Senkung der Durchlässigkeit (Leaky-Gut), Schwarzkümmelöl/Quercetin bei Umweltallergien.")
-
-# =========================================================
+# =========================================================================
 # TAB 3: PERSONALISIERTER HALTER-BERICHT
-# =========================================================
+# =========================================================================
 with tab_bericht:
-    # Notizen-Eingabefeld (nur am Bildschirm sichtbar)
+    # Notizfeld & Druck-Knopf NUR am Bildschirm anzeigen (Klasse: no-print)
     st.markdown('<div class="no-print">', unsafe_allow_html=True)
     st.markdown("### 📝 Individuelle Praxisnotizen & Therapiebegleitung:")
     praxis_hinweise = st.text_area(
-        "Persönliche Anmerkung (erscheint im ausgedruckten Befundbericht):",
+        "Persönliche Empfehlungen der Therapeutin:",
         value="Ich empfehle, die oben genannten naturheilkundlichen Maßnahmen für ca. 6 bis 8 Wochen durchzuführen und anschließend eine Laborkontrolle zur Verlaufskontrolle zu veranlassen.",
-        height=85
+        height=80
     )
     
-    # Druck-Button (nur am Bildschirm sichtbar)
-    druck_script = """
-    <div style="text-align: left; margin: 15px 0 25px 0;">
+    # Drucken-Button mit window.print()
+    druck_html = """
+    <div style="margin: 15px 0;">
         <button onclick="window.parent.print()" style="
             background-color: #16a085;
             color: white;
-            font-size: 1.05rem;
+            font-size: 1rem;
             font-weight: bold;
             padding: 10px 24px;
             border: none;
@@ -315,84 +330,59 @@ with tab_bericht:
             🖨️ Halter-Bericht drucken / als PDF speichern
         </button>
         <span style="margin-left: 15px; color: #7f8c8d; font-size: 0.9rem;">
-            (Tipp: Im Druckfenster als Drucker einfach „Als PDF speichern“ wählen)
+            (Tipp: Im Druckfenster 'Als PDF speichern' wählen)
         </span>
     </div>
     """
-    components.html(druck_script, height=60)
+    components.html(druck_html, height=55)
     st.markdown('</div>', unsafe_allow_html=True)
 
-    # DER REINE PRAXIS-BRIEFBOGEN (WIRD GEDRUCKT)
-    st.markdown(f"""
-    <div class="praxis-card">
-        <table style="width: 100%; border-bottom: 2px solid #16a085; padding-bottom: 12px; margin-bottom: 20px;">
-            <tr>
-                <td style="vertical-align: top;">
-                    <div style="font-size: 1.8rem; font-weight: bold; color: #16a085;">🐾 2 HANDS 4 PAWS</div>
-                    <div style="font-size: 0.95rem; color: #2c3e50; margin-top: 4px;">Tierheilpraxis & Ernährungsberatung</div>
-                    <div style="font-size: 0.85rem; color: #7f8c8d;">Befundbesprechung & Ganzheitlicher Therapieplan</div>
-                </td>
-                <td style="vertical-align: top; text-align: right; font-size: 0.95rem; color: #2c3e50;">
-                    <b>Datum:</b> {p_datum.strftime('%d.%m.%Y')}<br>
-                    <b>Labor:</b> {p_labor}
-                </td>
-            </tr>
-        </table>
+    # DER REINE PRAXIS-BEFUNDBRIEF (Wird gedruckt)
+    st.markdown('<div class="praxis-card">', unsafe_allow_html=True)
 
-        <p style="margin-top: 15px; font-size: 1rem;">
-            <b>Liebe/r {p_halter},</b><br>
-            anbei erhalten Sie die ganzheitliche Auswertung des aktuellen Labor- und Blutbildes für Ihren Patienten 
-            <b>{p_name}</b> ({p_art}, {p_rasse}, {p_alter} Jahre, {p_gewicht} kg).
-        </p>
+    # Praxis-Briefkopf
+    k1, k2 = st.columns([3, 2])
+    with k1:
+        st.markdown("### 🐾 2 HANDS 4 PAWS")
+        st.markdown("**Tierheilpraxis & Ernährungsberatung**  \nBefundbesprechung & Ganzheitlicher Therapieplan")
+    with k2:
+        st.markdown(f"**Datum:** {p_datum.strftime('%d.%m.%Y')}  \n**Labor:** {p_labor}")
 
-        <h4 style="color: #16a085; border-bottom: 1px solid #16a085; padding-bottom: 4px; margin-top: 25px;">
-            1. Beurteilung der Laborwerte & Organachsen:
-        </h4>
-    """, unsafe_allow_html=True)
+    st.markdown("---")
+    st.markdown(f"**Liebe/r {p_halter},**")
+    st.markdown(f"anbei erhalten Sie die ganzheitliche Auswertung des aktuellen Labor- und Blutbildes für Ihren Patienten **{p_name}** ({p_art}, {p_rasse}, {p_alter} Jahre, {p_gewicht} kg).")
 
+    # 1. Laborwerte
+    st.markdown("### 1. Beurteilung der Laborwerte & Organachsen:")
     if befunde_organ:
         for b in befunde_organ:
             st.markdown(f"- {b}")
     else:
         st.markdown("- Alle untersuchten Laborparameter bewegen sich im physiologischen Referenzbereich.")
 
-    st.markdown("""
-        <h4 style="color: #16a085; border-bottom: 1px solid #16a085; padding-bottom: 4px; margin-top: 25px;">
-            2. Auswertung des Allergiescans:
-        </h4>
-    """, unsafe_allow_html=True)
-
-    if allergie_funde:
-        st.markdown(f"**Folgende Reaktionen wurden ermittelt:** {', '.join(allergie_funde)}")
+    # 2. Allergiescan
+    st.markdown("### 2. Auswertung des Allergiescans:")
+    if reaktionen_allergie:
+        for item, stufe, massnahme in reaktionen_allergie:
+            st.markdown(f"- **{item}**: Reaktion **{stufe}** → *Empfehlung: {massnahme}*")
     else:
         st.markdown("- In allen getesteten Allergenkategorien (Milben, Pollen, Schimmelpilze und Futtermittel) liegen keine Reaktionen vor (alle 0 / negativ).")
 
-    st.markdown("""
-        <h4 style="color: #16a085; border-bottom: 1px solid #16a085; padding-bottom: 4px; margin-top: 25px;">
-            3. Ganzheitliche & naturheilkundliche Unterstützungsempfehlungen:
-        </h4>
-    """, unsafe_allow_html=True)
-
-    if therapie_empfehlungen:
-        for t in list(set(therapie_empfehlungen)):
-            st.markdown(f"""
-            <div class="therapie-box">
-                🌿 {t}
-            </div>
-            """, unsafe_allow_html=True)
+    # 3. Therapien
+    st.markdown("### 3. Ganzheitliche & naturheilkundliche Unterstützungsempfehlungen:")
+    if therapien_organ:
+        for t in list(set(therapien_organ)):
+            st.markdown(f'<div class="therapie-kasten">• {t}</div>', unsafe_allow_html=True)
     else:
         st.markdown("- Zurzeit sind keine speziellen therapeutischen Maßnahmen erforderlich. Weiterhin auf artgerechte Fütterung achten.")
 
-    st.markdown(f"""
-        <h4 style="color: #16a085; border-bottom: 1px solid #16a085; padding-bottom: 4px; margin-top: 25px;">
-            4. Individuelle Praxishinweise & Dosierungen:
-        </h4>
-        <p style="background-color: #fcfcfc; padding: 12px; border-left: 3px solid #2c3e50; font-style: italic;">
-            {praxis_hinweise}
-        </p>
+    # 4. Praxisnotizen
+    st.markdown("### 4. Individuelle Praxishinweise & Dosierungen:")
+    st.markdown(f'<div class="hinweis-kasten">{praxis_hinweise}</div>', unsafe_allow_html=True)
 
-        <div style="margin-top: 45px; border-top: 1px solid #ccc; padding-top: 15px;">
-            <p>Herzliche Grüße,<br><b>Ihre Tierheilpraxis 2 HANDS 4 PAWS</b></p>
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
+    # Unterschrift
+    st.markdown("<br>", unsafe_allow_html=True)
+    st.markdown("---")
+    st.markdown("Herzliche Grüße,<br>**Ihre Tierheilpraxis 2 HANDS 4 PAWS**", unsafe_allow_html=True)
+
+    st.markdown('</div>', unsafe_allow_html=True)
