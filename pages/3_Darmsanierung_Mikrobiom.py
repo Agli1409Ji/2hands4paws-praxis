@@ -3,162 +3,204 @@ import pandas as pd
 from datetime import date
 import streamlit.components.v1 as components
 
-st.set_page_config(
-    page_title="2 HANDS 4 PAWS - Darmsanierung", 
-    page_icon="🦠", 
-    layout="wide"
-)
+# --- SEITENKONFIGURATION ---
+st.set_page_config(page_title="2 HANDS 4 PAWS - Darmsanierung", page_icon="🦠", layout="wide")
 
-# --- CSS FÜR DESIGN UND DRUCKSTEUERUNG ---
+# --- CSS FÜR DRUCK (FIX: WEISSES PAPIER ERZWINGEN) ---
 st.markdown("""
 <style>
-    /* Bildschirm-Styling */
     .main-header { color: #16a085; font-size: 2.2rem; font-weight: bold; }
-    .stTabs [role="tablist"] { margin-bottom: 20px; }
     
-    /* DRUCKSTEUERUNG: Alles außer dem Bericht ausblenden */
     @media print {
+        /* Fix für leere/schwarze Seiten: Hintergrund weiß, Text schwarz */
+        body, .main, .block-container, .stApp {
+            background-color: white !important;
+            color: black !important;
+        }
         header, footer, [data-testid="stSidebar"], [data-testid="stHeader"], 
-        .no-print, .stButton, button, .stTabs [role="tablist"], 
-        [data-testid="stDecoration"], .instruction-text {
+        .no-print, button, .stTabs [role="tablist"], [data-testid="stDecoration"], 
+        .stAlert, .stInfo {
             display: none !important;
         }
-        .main .block-container {
-            padding: 0 !important;
-            margin: 0 !important;
-        }
+        .main .block-container { padding: 0 !important; margin: 0 !important; }
         .print-container {
             display: block !important;
-            font-family: Arial, sans-serif;
+            width: 100%;
+            font-family: Arial, sans-serif !important;
+            line-height: 1.5;
         }
+        h1, h2, h3 { color: #16a085 !important; }
+        a { text-decoration: none; color: black; }
     }
 </style>
 """, unsafe_allow_html=True)
 
-# --- DATENBANK INITIALISIERUNG ---
+# --- DATENBANK LOGIK (MIT LÖSCHFUNKTION) ---
 if 'mittel_db' not in st.session_state:
     st.session_state.mittel_db = pd.DataFrame([
-        {"Name": "Moorliquid / Trinkmoor", "Phase": "Phase 1: Reinigung", "Dosis": "1 TL pro 10kg", "Info": "Bindet Toxine & beruhigt die Schleimhaut"},
-        {"Name": "Slippery Elm (Ulmenrinde)", "Phase": "Phase 2: Schleimhaut", "Dosis": "5ml Sirup", "Info": "Schutzfilm für die Darmwand"},
-        {"Name": "L-Glutamin", "Phase": "Phase 2: Schleimhaut", "Dosis": "1 Messerspitze", "Info": "Nährstoff für die Darmzellen"},
-        {"Name": "SymbioPet", "Phase": "Phase 3: Aufbau", "Dosis": "1 ML tgl.", "Info": "Probiotische Bakterienkulturen"}
+        {"Name": "Moorliquid", "Phase": "Phase 1: Reinigung", "Dosis": "1 TL / 10kg", "Wirkung": "Toxinbindung & Entzündungshemmung"},
+        {"Name": "Slippery Elm", "Phase": "Phase 2: Schleimhaut", "Dosis": "5ml Sirup", "Wirkung": "Schleimhautschutz"},
+        {"Name": "Bactisel", "Phase": "Phase 3: Aufbau", "Dosis": "1 ML tgl.", "Wirkung": "Probiotische Keime"}
     ])
 
 # --- SIDEBAR: PATIENT & DB ---
 with st.sidebar:
     st.image("https://storage.googleapis.com/ai-resource-bucket/aichat_android/d86ec92da2436b70a693107bbe3ecb39.png", width=120)
-    st.header("🐾 Patientendaten")
+    st.header("🐾 Patientenverwaltung")
     p_name = st.text_input("Name des Tieres", "Balu")
     p_halter = st.text_input("Halter", "Familie Schmidt")
     p_typ = st.selectbox("Tierart", ["Hund", "Katze"])
     
     st.divider()
     st.subheader("💊 Mittel-Datenbank")
-    with st.expander("Mittel hinzufügen"):
-        n_name = st.text_input("Name")
-        n_phase = st.selectbox("Phase", ["Phase 1: Reinigung", "Phase 2: Schleimhaut", "Phase 3: Aufbau"])
-        n_dos = st.text_input("Dosis")
-        n_info = st.text_area("Wirkung")
-        if st.button("Hinzufügen"):
-            st.session_state.mittel_db = pd.concat([st.session_state.mittel_db, pd.DataFrame([{"Name": n_name, "Phase": n_phase, "Dosis": n_dos, "Info": n_info}])], ignore_index=True)
+    
+    # Hinzufügen
+    with st.expander("Neues Mittel hinzufügen"):
+        with st.form("add_form", clear_on_submit=True):
+            n_name = st.text_input("Name")
+            n_phase = st.selectbox("Phase", ["Phase 1: Reinigung", "Phase 2: Schleimhaut", "Phase 3: Aufbau"])
+            n_dos = st.text_input("Dosis")
+            n_wir = st.text_area("Wirkung/Info")
+            if st.form_submit_button("Speichern"):
+                new_row = pd.DataFrame([{"Name": n_name, "Phase": n_phase, "Dosis": n_dos, "Wirkung": n_wir}])
+                st.session_state.mittel_db = pd.concat([st.session_state.mittel_db, new_row], ignore_index=True)
+                st.rerun()
+
+    # Löschen
+    with st.expander("Mittel löschen"):
+        if not st.session_state.mittel_db.empty:
+            del_index = st.selectbox("Mittel auswählen", options=st.session_state.mittel_db.index, format_func=lambda x: st.session_state.mittel_db.iloc[x]['Name'])
+            if st.button("Ausgewähltes Mittel löschen"):
+                st.session_state.mittel_db = st.session_state.mittel_db.drop(del_index).reset_index(drop=True)
+                st.rerun()
 
 # --- HAUPTBEREICH ---
-st.markdown('<div class="no-print"><div class="main-header">2 HANDS 4 PAWS</div><p>Ganzheitliches Darmsanierungs-System</p></div>', unsafe_allow_html=True)
+st.markdown('<div class="no-print"><div class="main-header">2 HANDS 4 PAWS</div><p>Ganzheitliche Labordiagnostik & Mikrobiomtherapie</p></div>', unsafe_allow_html=True)
 
-tab1, tab2 = st.tabs(["📊 Kotbefunde eingeben", "📄 Sanierungsplan drucken"])
+tab1, tab2 = st.tabs(["📊 Laborbefunde erfassen", "📄 Sanierungsplan"])
 
 with tab1:
-    st.markdown("### 🧬 Analyse der Kotparameter (Enterosan Standard)")
+    st.info("Tragen Sie hier alle Befunde ein (Enterosan, Laboklin, Vetscreen, Idexx).")
+    
     c1, c2 = st.columns(2)
-    
     with c1:
-        st.write("**Mikrobiom & Milieu**")
-        ph = st.slider("pH-Wert", 5.0, 9.0, 6.5, help="Soll: 6.0 - 6.5. Erhöht deutet auf Fäulnisflora hin.")
-        ecoli = st.selectbox("E. coli", ["Normal", "Erhöht", "Vermindert"], help="Leitkeim der Flora.")
-        lacto = st.selectbox("Laktobazillen / Bifidos", ["Normal", "Vermindert"], help="Schutzflora. Wichtig für das Immunsystem.")
-        clost = st.selectbox("Clostridien", ["Normal", "Erhöht (Gasbildner)"], help="Können Blähungen verursachen.")
-        histamin = st.checkbox("Histaminbildner nachweisbar", help="Kann allergische Symptome verstärken.")
-        pilze = st.checkbox("Hefen/Pilze (Candida) nachweisbar")
-
+        st.subheader("🧬 Mikrobiologie & Milieu")
+        ph = st.number_input("pH-Wert (Soll: 6.0-6.5)", 5.0, 9.5, 6.5)
+        dys_index = st.text_input("Dysbiose-Index (z.B. Idexx)", "Normal")
+        ecoli = st.selectbox("E. coli", ["Normal", "Erhöht", "Vermindert"])
+        lacto = st.selectbox("Milchsäureflora (Lacto/Bifido)", ["Normal", "Vermindert"])
+        clost = st.selectbox("Clostridien", ["Normal", "Vermehrte Gasbildner", "Cl. difficile Toxinnachweis"])
+        keime = st.text_input("Pathogene Keime (Salmonellen, Campylobacter etc.)", "Negativ")
+        histamin = st.checkbox("Histaminbildner nachweisbar")
+        pilze = st.checkbox("Pilze/Hefen nachweisbar")
+        
     with c2:
-        st.write("**Darmbarriere & Organe**")
-        zonulin = st.checkbox("Zonulin erhöht", help="Marker für Leaky Gut (durchlässiger Darm).")
-        siga = st.selectbox("sekretorisches IgA (sIgA)", ["Normal", "Vermindert (Abwehrschwäche)", "Erhöht (Entzündung)"])
-        elastase = st.selectbox("Pankreas-Elastase 1", ["Normal", "Vermindert (Insuffizienz)"], help="Prüft die Funktion der Bauchspeicheldrüse.")
-        galle = st.checkbox("Gallensäuren erhöht", help="Hinweis auf Resorptionsstörung.")
-        rückstände = st.multiselect("Verdauungsrückstände", ["Stärke", "Fett", "Muskelfasern"], help="Deutet auf unzureichende Verdauung hin.")
-    
-    st.divider()
-    st.subheader("📝 Individuelle Therapieanmerkungen")
-    therapeut_text = st.text_area("Anmerkungen für den Halter (z.B. Fütterungshinweise, nächste Kontrolle)", "Bitte auf ausreichend Trinkwasser achten.")
+        st.subheader("🔍 Darmbarriere & Entzündung")
+        zonulin = st.checkbox("Zonulin erhöht (Leaky Gut)")
+        siga = st.selectbox("sekretorisches IgA (sIgA)", 
+                            ["Normal", "Vermindert (Abwehrschwäche)", "Erhöht (Entzündung/Allergie)"],
+                            help="Marker für die lokale Schleimhautimmunität.")
+        calpro = st.checkbox("Calprotectin erhöht (Entzündung)")
+        haem = st.checkbox("Hämoglobin/Haptoglobin (Blut im Kot)")
+        elastase = st.selectbox("Pankreas-Elastase 1", ["Normal", "Vermindert (EPI)"])
+        galle = st.selectbox("Gallensäuren", ["Normal", "Erhöht (Galleverlustsyndrom)"])
 
     st.divider()
-    st.subheader("💊 Auswahl der Präparate")
-    p1_mittel = st.multiselect("Mittel für Phase 1 (Reinigung)", st.session_state.mittel_db[st.session_state.mittel_db['Phase'] == "Phase 1: Reinigung"]['Name'])
-    p2_mittel = st.multiselect("Mittel für Phase 2 (Schleimhaut)", st.session_state.mittel_db[st.session_state.mittel_db['Phase'] == "Phase 2: Schleimhaut"]['Name'])
-    p3_mittel = st.multiselect("Mittel für Phase 3 (Aufbau)", st.session_state.mittel_db[st.session_state.mittel_db['Phase'] == "Phase 3: Aufbau"]['Name'])
+    st.subheader("🥩 Verdauungsrückstände & Sonstiges")
+    cc1, cc2 = st.columns(2)
+    with cc1:
+        rueck = st.multiselect("Verdauungsrückstände gefunden", ["Keine", "Fettstühle (Steatorrhoe)", "Stärkereste (Amylorrhoe)", "Eiweißreste (Creatorrhoe)"])
+        parasiten = st.text_input("Parasitologie (Würmer, Giardien, Kokzidien)", "Negativ")
+    with cc2:
+        therapeut_note = st.text_area("Individuelle Therapeuten-Anmerkung", placeholder="z.B. Nächste Kontrolle in 4 Wochen...")
+
+    st.divider()
+    st.subheader("📋 Therapieauswahl")
+    st.write("Wählen Sie die Mittel aus Ihrer Datenbank für die 3 Phasen:")
+    
+    col_p1, col_p2, col_p3 = st.columns(3)
+    
+    with col_p1:
+        st.markdown("**Phase 1: Reinigung**")
+        m1 = st.multiselect("Mittel Phase 1", options=st.session_state.mittel_db[st.session_state.mittel_db['Phase'] == 'Phase 1: Reinigung']['Name'].tolist())
+    with col_p2:
+        st.markdown("**Phase 2: Schleimhaut**")
+        m2 = st.multiselect("Mittel Phase 2", options=st.session_state.mittel_db[st.session_state.mittel_db['Phase'] == 'Phase 2: Schleimhaut']['Name'].tolist())
+    with col_p3:
+        st.markdown("**Phase 3: Aufbau**")
+        m3 = st.multiselect("Mittel Phase 3", options=st.session_state.mittel_db[st.session_state.mittel_db['Phase'] == 'Phase 3: Aufbau']['Name'].tolist())
 
 with tab2:
-    # Button nur am Bildschirm sichtbar
-    st.markdown('<div class="no-print">', unsafe_allow_html=True)
-    if st.button("🖨️ Jetzt drucken / Als PDF speichern"):
+    # Button-Container für den Druckvorgang
+    st.markdown('<div class="no-print">Klicken Sie unten, um den Plan als PDF zu speichern oder zu drucken.</div>', unsafe_allow_html=True)
+    if st.button("🖨️ Plan jetzt drucken / als PDF speichern"):
         components.html("<script>window.print();</script>", height=0)
-    st.info("Hinweis: In der Druckvorschau werden Navigation und Buttons automatisch ausgeblendet.")
-    st.markdown('</div>', unsafe_allow_html=True)
 
-    # --- DER BERICHT (MARKDOWN FÜR SAUBEREN DRUCK) ---
+    # --- DER DRUCKBEREICH ---
     st.markdown(f"""
-# 2 HANDS 4 PAWS
-**Tierheilpraxis & Ernährungsberatung**  
-*Ganzheitliche Darmgesundheit*
+    <div class="print-container">
+        <h1 style="color: #16a085;">2 HANDS 4 PAWS</h1>
+        <p>Tierheilpraxis & Ernährungsberatung | Ganzheitliche Darmgesundheit</p>
+        <hr>
+        <table style="width:100%; border:none;">
+            <tr>
+                <td><strong>Datum:</strong> {date.today().strftime('%d.%m.%Y')}</td>
+                <td style="text-align:right;"><strong>Patient:</strong> {p_name} ({p_typ})</td>
+            </tr>
+            <tr>
+                <td><strong>Labor:</strong> Multisystem-Analyse</td>
+                <td style="text-align:right;"><strong>Halter:</strong> {p_halter}</td>
+            </tr>
+        </table>
+        
+        <h3 class="section-title">1. Zusammenfassung der Kotbefunde</h3>
+        <p>Basierend auf den vorliegenden Laborergebnissen wurden folgende Schwerpunkte identifiziert:</p>
+        <ul>
+            <li><strong>Darmmilieu:</strong> Der pH-Wert liegt bei {ph}. Status E. coli: {ecoli}.</li>
+            <li><strong>Mikrobiom:</strong> Laktobazillen/Bifidos sind {lacto}. Clostridien sind {clost}.</li>
+            <li><strong>Darmbarriere & Abwehr:</strong> Zonulin ist {"erhöht (Leaky Gut Hinweis)" if zonulin else "unauffällig"}. 
+                Der Immunmarker sIgA ist {siga}.</li>
+            <li><strong>Organfunktion:</strong> Pankreas-Elastase ist {elastase}. Gallensäuren sind {galle}.</li>
+            <li><strong>Verdauung:</strong> {", ".join(rueck) if rueck else "Keine Rückstände (Fett/Eiweiß/Stärke) nachweisbar"}.</li>
+            <li><strong>Parasitologie:</strong> {parasiten}.</li>
+        </ul>
+        
+        <p><strong>Zusätzliche Anmerkung:</strong><br>{therapeut_note if therapeut_note else "Keine weiteren Anmerkungen."}</p>
 
----
-**Datum:** {date.today().strftime('%d.%m.%Y')}  
-**Patient:** {p_name} ({p_typ})  
-**Halter:** {p_halter}
----
-
-### 1. Zusammenfassung der Kotbefunde
-Hier sind die wichtigsten Ergebnisse der Laboruntersuchung zusammengefasst:
-
-*   **Darmmilieu:** Der pH-Wert liegt bei {ph}. (Ziel: 6.0 - 6.5).
-*   **Flora-Status:** Die schützende Flora (Laktobazillen) ist {lacto.lower()}. E. coli Keime sind {ecoli.lower()}.
-*   **Entzündungsmarker:** {"Zonulin ist erhöht, was auf eine Durchlässigkeit der Darmwand (Leaky Gut) hindeutet." if zonulin else "Die Darmbarriere ist aktuell stabil."}
-*   **Abwehr:** Das sIgA ist {siga.lower()}.
-*   **Verdauung:** {"Befund der Bauchspeicheldrüse: " + elastase if elastase != "Normal" else "Die enzymatische Verdauung ist unauffällig."}
-
-**Therapeuten-Anmerkung:**  
-{therapeut_text}
-
-### 2. Ihr individueller 3-Phasen-Sanierungsplan
-Wir bauen die Darmflora schrittweise auf, um das Immunsystem nachhaltig zu stärken.
-
-#### Phase 1: Entlastung & Reinigung
-*Ziel: Bindung von Stoffwechselgiften und Vorbereitung des Milieus.*
-""")
-    if p1_mittel:
-        for m in p1_mittel:
+        <h3 class="section-title">2. Ihr individueller 3-Phasen-Sanierungsplan</h3>
+        
+        <h4 style="color: #16a085;">Phase 1: Entlastung & Reinigung</h4>
+        <p style="font-size:0.9rem; font-style:italic;">Ziel: Bindung von Stoffwechselgiften und Vorbereitung des Milieus.</p>
+    """, unsafe_allow_html=True)
+    
+    # Mittel Phase 1
+    if m1:
+        for m in m1:
             row = st.session_state.mittel_db[st.session_state.mittel_db['Name'] == m].iloc[0]
-            st.markdown(f"- **{m}**: {row['Dosis']} ({row['Info']})")
-    else: st.markdown("_Keine Mittel für Phase 1 gewählt._")
+            st.markdown(f"✅ **{row['Name']}**: {row['Dosis']} — *{row['Wirkung']}*")
+    else: st.write("Keine Mittel für Phase 1 gewählt.")
 
-    st.markdown("#### Phase 2: Schleimhautregeneration")
-    st.markdown("*Ziel: Abdichtung der Darmbarriere und Entzündungshemmung.*")
-    if p2_mittel:
-        for m in p2_mittel:
+    st.markdown('<h4 style="color: #16a085;">Phase 2: Schleimhautregeneration</h4>', unsafe_allow_html=True)
+    st.markdown('<p style="font-size:0.9rem; font-style:italic;">Ziel: Abdichtung der Darmbarriere (Schluss der Tight Junctions).</p>', unsafe_allow_html=True)
+    if m2:
+        for m in m2:
             row = st.session_state.mittel_db[st.session_state.mittel_db['Name'] == m].iloc[0]
-            st.markdown(f"- **{m}**: {row['Dosis']} ({row['Info']})")
-    else: st.markdown("_Keine Mittel für Phase 2 gewählt._")
+            st.markdown(f"✅ **{row['Name']}**: {row['Dosis']} — *{row['Wirkung']}*")
+    else: st.write("Keine Mittel für Phase 2 gewählt.")
 
-    st.markdown("#### Phase 3: Mikrobiom-Aufbau")
-    st.markdown("*Ziel: Gezielte Ansiedlung erwünschter Bakterienstämme.*")
-    if p3_mittel:
-        for m in p3_mittel:
+    st.markdown('<h4 style="color: #16a085;">Phase 3: Mikrobiom-Aufbau</h4>', unsafe_allow_html=True)
+    st.markdown('<p style="font-size:0.9rem; font-style:italic;">Ziel: Gezielte Ansiedlung erwünschter Bakterienstämme.</p>', unsafe_allow_html=True)
+    if m3:
+        for m in m3:
             row = st.session_state.mittel_db[st.session_state.mittel_db['Name'] == m].iloc[0]
-            st.markdown(f"- **{m}**: {row['Dosis']} ({row['Info']})")
-    else: st.markdown("_Keine Mittel für Phase 3 gewählt._")
+            st.markdown(f"✅ **{row['Name']}**: {row['Dosis']} — *{row['Wirkung']}*")
+    else: st.write("Keine Mittel für Phase 3 gewählt.")
 
     st.markdown("""
----
-*Hinweis: Diese Auswertung basiert auf den vorliegenden Befunden. Sie ersetzt bei akuten Beschwerden nicht den Gang zum Tierarzt.*
-""")
+        <br><br>
+        <hr>
+        <p style="font-size: 0.8rem; color: gray; text-align: center;">
+            Hinweis: Dieser Sanierungsplan basiert auf den Laborbefunden und ersetzt bei akuten Beschwerden nicht den Gang zum Tierarzt.
+        </p>
+    </div>
+    """, unsafe_allow_html=True)
