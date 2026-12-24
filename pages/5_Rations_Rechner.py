@@ -8,141 +8,136 @@ st.markdown("""
 <style>
     .main-header { color: #16a085; font-size: 2rem; font-weight: bold; }
     .stTabs [role="tablist"] { margin-bottom: 20px; }
-    .nutrient-card { background-color: #f8f9fa; padding: 10px; border-radius: 5px; border-left: 5px solid #16a085; margin-bottom: 5px; }
-    .label-red { color: #e74c3c; font-weight: bold; }
-    .label-green { color: #27ae60; font-weight: bold; }
-    .label-yellow { color: #f1c40f; font-weight: bold; }
+    /* Lesbare Ampel-Karten */
+    .card { padding: 15px; border-radius: 10px; margin-bottom: 10px; color: #1a1a1a; font-weight: 500; }
+    .optimal { background-color: #2ecc71; border-left: 8px solid #27ae60; }
+    .mangel { background-color: #f1c40f; border-left: 8px solid #d4ac0d; }
+    .kritisch { background-color: #e74c3c; border-left: 8px solid #c0392b; color: white; }
+    .advice-box { background-color: #f8f9fa; border: 1px solid #dee2e6; padding: 10px; border-radius: 5px; font-style: italic; font-size: 0.9rem; }
 </style>
 """, unsafe_allow_html=True)
 
-# --- 2. NÄHRSTOFF-MATRIX (Muss identisch zu Modul 1 sein) ---
+# --- 2. NÄHRSTOFF-MATRIX ---
 NUTRIENT_GROUPS = {
-    "Makros": ["Energie (kcal)", "Protein", "Fett", "Rohfaser", "Rohasche", "Feuchtigkeit", "NfE"],
-    "Mineralien": ["Calcium", "Phosphor", "Magnesium", "Natrium", "Kalium", "Chlorid"],
+    "Makros": ["Energie (kcal)", "Protein", "Fett", "Rohfaser"],
+    "Mineralien": ["Calcium", "Phosphor", "Magnesium", "Natrium", "Kalium"],
     "Spurenelemente": ["Eisen", "Kupfer", "Zink", "Mangan", "Jod", "Selen"],
-    "Vitamine": ["Vit A", "Vit D", "Vit E", "Vit K", "Vit B1", "Vit B2", "Vit B6", "Vit B12", "Biotin", "Folsäure", "Niacin", "Pantothensäure", "Cholin"],
-    "Aminosäuren": ["Taurin", "Arginin", "Lysin", "Methionin", "Cystin", "Threonin", "Tryptophan"],
-    "Fettsäuren": ["Linolsäure", "Arachidonsäure", "EPA", "DHA"]
+    "Vitamine": ["Vit A", "Vit D", "Vit E", "Vit B1", "Vit B12"],
+    "Zusätze": ["Taurin"]
 }
 ALL_NUTRIENTS = [n for sub in NUTRIENT_GROUPS.values() for n in sub]
 
-# --- 3. PATIENTEN-LOGIK & BEDARFSWERTE ---
-def calc_bedarf(gew, art, aktiv, krank):
-    # Basis: NRC Stoffwechselgewicht
-    stoff_gew = gew**0.75
-    energie_faktor = 95 if art == "Hund" else 75
-    bed_energie = energie_faktor * stoff_gew * aktiv
-    
-    # Standard-Bedarfe (pro MJ metabolisierbarer Energie nach FEDIAF)
-    # Hier vereinfacht als Basis pro Tag für 25kg Hund
-    bedarfe = {
-        "Protein": 5.0 * stoff_gew,
-        "Calcium": 0.09 * stoff_gew * 1000, # in mg
-        "Phosphor": 0.07 * stoff_gew * 1000,
-        "Zink": 0.001 * stoff_gew * 1000,
-        "Vit A": 75 * stoff_gew,
-        "Vit D": 0.25 * stoff_gew
-    }
-    
-    # Pathologie-Anpassungen
-    if "CNE (Niere)" in krank:
-        bedarfe["Phosphor"] *= 0.6
-        bedarfe["Protein"] *= 0.8
-    if "Herzerkrankung" in krank:
-        bedarfe["Natrium"] = 0.01 * stoff_gew * 1000 # Streng niedrig
-        
-    return bed_energie, bedarfe
+# --- 3. LOGIK: BEDARFSWERTE & TIPPS ---
+def get_advice(n_name, status):
+    if status == "Mangel":
+        tips = {
+            "Calcium": "Eierschalenpulver, Algenkalk oder Knochenmehl hinzufügen.",
+            "Phosphor": "Fleischanteil oder Knochenanteil leicht erhöhen.",
+            "Vit A": "Anteil an Leber (Rind/Huhn) erhöhen.",
+            "Zink": "Zink-Zusatz oder mehr Muskelfleisch/Innereien prüfen.",
+            "Jod": "Seealgenmehl-Dosierung anpassen.",
+            "Energie (kcal)": "Fettanteil oder Gesamtfuttermenge erhöhen.",
+            "Protein": "Anteil an hochwertigem Muskelfleisch steigern.",
+            "EPA/DHA": "Lachsöl oder Krillöl hinzufügen."
+        }
+        return tips.get(n_name, "Zusatzfutter oder Komponente prüfen.")
+    elif status == "Überschuss":
+        tips = {
+            "Phosphor": "Bindegewebereiches Fleisch oder Knochen reduzieren.",
+            "Energie (kcal)": "Fettanteil senken oder Füllstoffe (Lunge/Gemüse) erhöhen.",
+            "Vit A": "Leberanteil reduzieren (Gefahr der Hypervitaminose).",
+            "Natrium": "Salzzugabe oder stark natriumhaltige Zusätze prüfen."
+        }
+        return tips.get(n_name, "Menge dieser Komponente im Plan reduzieren.")
+    return "Wert liegt im Zielbereich."
 
-# --- 4. UI STRUKTUR ---
-st.title("⚖️ Rations-Konfigurator & Analyse")
+def calc_bedarf(gew, art, aktiv, kastriert, krank):
+    stoff_gew = gew**0.75
+    # Energie-Basis (NRC)
+    base_energy = 95 if art == "Hund" else 75
+    # Anpassung Kastration (ca. 10-20% weniger)
+    k_faktor = 0.9 if kastriert == "Ja" else 1.0
+    bed_en = base_energy * stoff_gew * aktiv * k_faktor
+    
+    # Vereinfachte Bedarfsmatrix (Beispiele pro Tag)
+    bedarfe = {
+        "Energie (kcal)": bed_en,
+        "Protein": 5.0 * stoff_gew,
+        "Calcium": 80 * stoff_gew, # mg
+        "Phosphor": 60 * stoff_gew, # mg
+        "Magnesium": 12 * stoff_gew,
+        "Zink": 1.0 * stoff_gew,
+        "Kupfer": 0.1 * stoff_gew,
+        "Jod": 0.015 * stoff_gew,
+        "Vit A": 80 * stoff_gew, # IE
+        "Vit D": 0.25 * stoff_gew,
+        "Taurin": 0.05 * gew if art == "Katze" else 0.0 # mg
+    }
+    return bedarfe
+
+# --- 4. UI ---
+st.title("⚖️ Rations-Konfigurator & Experten-Analyse")
 
 if 'futter_archiv' not in st.session_state or st.session_state.futter_archiv.empty:
-    st.warning("⚠️ Keine Futtermittel im Archiv gefunden! Bitte in Modul 4 (Datenbank) Daten anlegen oder laden.")
+    st.error("⚠️ Datenbank leer! Bitte zuerst in 'Futtermittel Datenbank' Daten laden.")
     st.stop()
 
-tab_ration, tab_analyse = st.tabs(["🥣 Ration zusammenstellen", "📊 Nährstoff-Auswertung (Ampel)"])
+tab_plan, tab_ampel = st.tabs(["🥣 Ration planen", "📊 Nährstoff-Check & Beratung"])
 
-# --- TAB 1: RATION ZUSAMMENSTELLEN ---
-with tab_ration:
+with tab_plan:
     c1, c2 = st.columns([1, 2])
-    
     with c1:
-        st.subheader("👤 Patienten-Profil")
-        p_name = st.text_input("Name des Tieres", "Balu")
-        p_halter = st.text_input("Tierhalter", "Fam. Müller")
+        st.subheader("👤 Patient")
+        p_name = st.text_input("Tiername", "Balu")
         p_art = st.selectbox("Tierart", ["Hund", "Katze"])
         p_gew = st.number_input("Gewicht (kg)", 0.5, 100.0, 25.0)
-        p_aktiv = st.slider("Aktivitätsfaktor", 0.7, 2.0, 1.2)
-        p_krank = st.multiselect("Diagnosen", ["CNE (Niere)", "EPI", "Gastritis / IGOR", "IBD", "Herz", "Allergie"])
+        p_kastriert = st.radio("Kastriert?", ["Nein", "Ja"])
+        p_aktiv = st.select_slider("Aktivität", options=[0.8, 1.0, 1.2, 1.4, 1.6], value=1.2)
+        p_krank = st.multiselect("Diagnosen", ["CNE", "EPI", "Gastritis", "Allergie"])
         
-        bed_en, bed_nut = calc_bedarf(p_gew, p_art, p_aktiv, p_krank)
-        st.info(f"**Ziel:** {round(bed_en)} kcal / Tag")
+        bed_dict = calc_bedarf(p_gew, p_art, p_aktiv, p_kastriert, p_krank)
+        st.metric("Ziel-Energie", f"{round(bed_dict['Energie (kcal)'])} kcal")
 
     with c2:
-        st.subheader("🥣 Komponenten wählen")
-        available_foods = st.session_state.futter_archiv["Name"].tolist()
-        selected_foods = st.multiselect("Zutaten aus Archiv", available_foods)
+        st.subheader("🥣 Komponenten")
+        foods = st.multiselect("Zutaten wählen", st.session_state.futter_archiv["Name"].tolist())
+        ration_list = []
+        for f in foods:
+            m = st.number_input(f"Gramm {f}", 0, 5000, 100, key=f"m_{f}")
+            f_data = st.session_state.futter_archiv[st.session_state.futter_archiv["Name"] == f].iloc[0]
+            row = {"Name": f, "Menge": m}
+            for n in ALL_NUTRIENTS:
+                row[n] = (f_data.get(n, 0) * m / 100)
+            ration_list.append(row)
         
-        aktuelle_ration_list = []
-        if selected_foods:
-            for food in selected_foods:
-                col_a, col_b = st.columns([3, 1])
-                with col_a:
-                    st.write(f"**{food}**")
-                with col_b:
-                    menge = st.number_input(f"Gramm", min_value=0, max_value=5000, value=100, key=f"menge_{food}")
-                
-                # Daten aus Archiv holen
-                food_data = st.session_state.futter_archiv[st.session_state.futter_archiv["Name"] == food].iloc[0]
-                # Berechnete Werte für diese Menge
-                calc_vals = {"Name": food, "Menge": menge}
-                for n in ALL_NUTRIENTS:
-                    calc_vals[n] = (food_data[n] * menge) / 100
-                aktuelle_ration_list.append(calc_vals)
-            
-            st.session_state.aktuelle_ration = pd.DataFrame(aktuelle_ration_list)
-            st.success("Ration wird live analysiert...")
+        if ration_list:
+            df_ration = pd.DataFrame(ration_list)
+            st.session_state.current_totals = df_ration[ALL_NUTRIENTS].sum()
 
-# --- TAB 2: ANALYSE & AMPELSYSTEM ---
-with tab_analyse:
-    if 'aktuelle_ration' in st.session_state and not st.session_state.aktuelle_ration.empty:
+with tab_ampel:
+    if 'current_totals' in st.session_state:
         st.subheader(f"Nährstoff-Check für {p_name}")
         
-        # Summen der Ration
-        totals = st.session_state.aktuelle_ration[ALL_NUTRIENTS].sum()
-        
-        # Anzeige der wichtigsten Werte
-        col1, col2, col3, col4 = st.columns(4)
-        
-        def get_ampel(ist, soll):
-            if soll == 0: return "⚪ Kein Zielwert"
-            diff = (ist / soll) * 100
-            if 90 <= diff <= 120: return '<span class="label-green">✅ Optimal</span>'
-            if diff < 90: return f'<span class="label-red">⚠️ Mangel ({round(diff)}%)</span>'
-            return f'<span class="label-yellow">⬆️ Überschuss ({round(diff)}%)</span>'
-
-        with col1:
-            st.markdown(f'<div class="nutrient-card"><b>Energie</b><br>{round(totals["Energie (kcal)"])} / {round(bed_en)} kcal<br>{get_ampel(totals["Energie (kcal)"], bed_en)}</div>', unsafe_allow_html=True)
-        with col2:
-            st.markdown(f'<div class="nutrient-card"><b>Protein</b><br>{round(totals["Protein"], 1)} / {round(bed_nut["Protein"], 1)} g<br>{get_ampel(totals["Protein"], bed_nut["Protein"])}</div>', unsafe_allow_html=True)
-        with col3:
-            st.markdown(f'<div class="nutrient-card"><b>Calcium</b><br>{round(totals["Calcium"], 1)} / {round(bed_nut["Calcium"], 1)} mg<br>{get_ampel(totals["Calcium"], bed_nut["Calcium"])}</div>', unsafe_allow_html=True)
-        with col4:
-            st.markdown(f'<div class="nutrient-card"><b>Phosphor</b><br>{round(totals["Phosphor"], 1)} / {round(bed_nut["Phosphor"], 1)} mg<br>{get_ampel(totals["Phosphor"], bed_nut["Phosphor"])}</div>', unsafe_allow_html=True)
-
-        st.divider()
-        st.write("### Detaillierte Nährstoff-Übersicht")
-        # Tabelle mit allen 40+ Werten anzeigen
-        full_analysis = pd.DataFrame({
-            "Nährstoff": ALL_NUTRIENTS,
-            "In der Ration": totals.values
-        })
-        st.dataframe(full_analysis, use_container_width=True)
-        
-        # Button für Modul 3
-        if st.button("📄 Ernährungsplan finalisieren & Druckvorschau"):
-            st.session_state.final_totals = totals
-            st.session_state.final_patient = {"Name": p_name, "Halter": p_halter, "Gewicht": p_gew, "Krank": p_krank}
-            st.info("Daten für Modul 6 (Druck) vorbereitet!")
+        # Grid für Ampel-Karten
+        cols = st.columns(3)
+        for i, (n_name, target) in enumerate(bed_dict.items()):
+            actual = st.session_state.current_totals.get(n_name, 0)
+            diff_pct = (actual / target * 100) if target > 0 else 0
+            
+            # Status bestimmen
+            if diff_pct < 90: status, style = "Mangel", "mangel"
+            elif diff_pct > 120: status, style = "Überschuss", "kritisch"
+            else: status, style = "Optimal", "optimal"
+            
+            with cols[i % 3]:
+                st.markdown(f"""
+                <div class="card {style}">
+                    <div style="font-size: 1.1rem; border-bottom: 1px solid rgba(0,0,0,0.1); margin-bottom: 5px;">{n_name}</div>
+                    <b>{round(actual, 2)} / {round(target, 2)}</b><br>
+                    Status: {status} ({round(diff_pct)}%)
+                </div>
+                """, unsafe_allow_html=True)
+                if status != "Optimal":
+                    st.markdown(f'<div class="advice-box">💡 {get_advice(n_name, status)}</div>', unsafe_allow_html=True)
     else:
-        st.info("Bitte stellen Sie im ersten Tab eine Ration zusammen, um die Analyse zu sehen.")
+        st.info("Bitte erst Komponenten im Tab 'Ration planen' hinzufügen.")
