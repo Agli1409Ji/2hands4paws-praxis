@@ -1,14 +1,12 @@
 import streamlit as st
 import pandas as pd
 import requests
+import io
 
-# --- KONFIGURATION ---
-st.set_page_config(page_title="2 HANDS 4 PAWS - Archiv & Import", layout="wide")
+# --- 1. KONFIGURATION ---
+st.set_page_config(page_title="2 HANDS 4 PAWS - Datenbank", layout="wide")
 
-# API Keys
-USDA_KEY = "MmdkncJwdfrgkzBtT6WTcRpp9zGBHtKqw7pdkzPd"
-
-# Nährstoff-Definition (40+ Parameter)
+# Nährstoff-Matrix (40+ Parameter)
 NUTRIENT_GROUPS = {
     "Makros": ["Energie (kcal)", "Protein", "Fett", "Rohfaser", "Rohasche", "Feuchtigkeit", "NfE"],
     "Mineralien": ["Calcium", "Phosphor", "Magnesium", "Natrium", "Kalium", "Chlorid"],
@@ -19,100 +17,88 @@ NUTRIENT_GROUPS = {
 }
 ALL_NUTRIENTS = [n for sub in NUTRIENT_GROUPS.values() for n in sub]
 
-# --- ÜBERSETZUNGS-DICTIONARY (DE -> EN) ---
-TRANSLATE_DICT = {
-    "rind": "beef", "huhn": "chicken", "pute": "turkey", "lamm": "lamb", "pferd": "horse",
-    "leber": "liver", "herz": "heart", "niere": "kidney", "lachs": "salmon", "ei": "egg",
-    "reis": "rice", "kartoffel": "potato", "karotte": "carrot", "möhre": "carrot", "apfel": "apple",
-    "milch": "milk", "käse": "cheese", "hüttenkäse": "cottage cheese", "pansen": "tripe"
-}
+# --- 2. MASSIVE VORBEFÜLLUNG (DATENBASIS) ---
+def get_initial_data():
+    return [
+        {"Name": "Rinder-Muskelfleisch (mager)", "Kat": "Fleisch", "Protein": 21.0, "Fett": 3.0, "Energie (kcal)": 115},
+        {"Name": "Rinder-Muskelfleisch (fett)", "Kat": "Fleisch", "Protein": 17.0, "Fett": 20.0, "Energie (kcal)": 240},
+        {"Name": "Rinderherz", "Kat": "Innereien", "Protein": 16.0, "Fett": 5.0, "Taurin": 0.15},
+        {"Name": "Rinderleber", "Kat": "Innereien", "Protein": 19.0, "Fett": 3.5, "Vit A": 50000, "Kupfer": 10.0},
+        {"Name": "Hühnerbrust (roh)", "Kat": "Fleisch", "Protein": 23.0, "Fett": 1.2, "Energie (kcal)": 110},
+        {"Name": "Pferdefleisch", "Kat": "Fleisch", "Protein": 21.0, "Fett": 2.5, "Energie (kcal)": 108},
+        {"Name": "Lammfleisch", "Kat": "Fleisch", "Protein": 18.0, "Fett": 15.0},
+        {"Name": "Reis (gekocht)", "Kat": "KH", "Protein": 2.5, "NfE": 28.0, "Energie (kcal)": 125},
+        {"Name": "Kartoffel (gekocht)", "Kat": "KH", "Protein": 2.0, "NfE": 15.0, "Energie (kcal)": 75},
+        {"Name": "Karotten (püriert)", "Kat": "Gemüse", "Rohfaser": 3.0, "Vit A": 800},
+        {"Name": "Seealgenmehl", "Kat": "Zusatz", "Jod": 60.0, "Rohasche": 20.0},
+        {"Name": "Eierschalenpulver", "Kat": "Zusatz", "Calcium": 37.0},
+        {"Name": "Dicalciumphosphat", "Kat": "Zusatz", "Calcium": 24.0, "Phosphor": 18.0},
+        {"Name": "Lachsöl", "Kat": "Zusatz", "Fett": 99.0, "EPA": 18.0, "DHA": 12.0},
+        {"Name": "Royal Canin Gastro Intestinal", "Kat": "Diätfutter", "Protein": 25.0, "Fett": 13.0, "Energie (kcal)": 370},
+        {"Name": "Vet-Concept Low Fat", "Kat": "Diätfutter", "Protein": 22.0, "Fett": 5.0, "Energie (kcal)": 310},
+        {"Name": "Hüttenkäse", "Kat": "Zusatz", "Protein": 12.5, "Fett": 4.0, "Calcium": 0.09}
+    ]
 
-# --- INITIALISIERUNG ---
 if 'futter_archiv' not in st.session_state:
-    init_data = [{"Name": "Rinder-Muskelfleisch", "Kat": "Fleisch", "Energie (kcal)": 210, "Protein": 20.0, "Fett": 14.5}]
-    df = pd.DataFrame(init_data)
+    df = pd.DataFrame(get_initial_data())
     for n in ALL_NUTRIENTS:
         if n not in df.columns: df[n] = 0.0
     st.session_state.futter_archiv = df
 
-st.title("🗄️ Futtermittel-Management & Auto-Import")
+# --- 3. UI STRUKTUR ---
+st.title("🗄️ Futtermittel-Zentralarchiv")
 
-tab_archiv, tab_usda, tab_off = st.tabs(["📊 Archiv-Verwaltung", "🌐 USDA Import (Rohstoffe)", "🛒 OFF Import (Marken)"])
+tab_edit, tab_import, tab_backup = st.tabs(["📝 Archiv verwalten", "📥 Daten-Import (CSV/Upload)", "💾 Sicherung & Export"])
 
-# --- TAB 1: ARCHIV VERWALTEN ---
-with tab_archiv:
-    st.subheader("Praxis-Bestand editieren")
-    edited_df = st.data_editor(st.session_state.futter_archiv, num_rows="dynamic", use_container_width=True, key="arch_edit_final")
-    if st.button("💾 Änderungen speichern"):
+# --- TAB 1: ARCHIV VERWALTEN (CRUD) ---
+with tab_edit:
+    st.subheader("Praxis-Datenbestand")
+    st.info("Nutzen Sie die leere Zeile am Ende der Tabelle, um neue Futtermittel hinzuzufügen.")
+    
+    # Der Editor speichert Änderungen direkt in den Session State
+    edited_df = st.data_editor(
+        st.session_state.futter_archiv,
+        num_rows="dynamic",
+        use_container_width=True,
+        key="main_editor"
+    )
+    
+    if st.button("💾 Änderungen dauerhaft bestätigen"):
         st.session_state.futter_archiv = edited_df
-        st.success("Archiv erfolgreich gespeichert!")
+        st.success("Die Daten wurden im aktuellen Programm-Lauf gespeichert!")
 
-# --- HILFSFUNKTION ZUM HINZUFÜGEN ---
-def add_to_archive(name, kat, nutrients):
-    new_row = {"Name": name, "Kat": kat}
-    for n in ALL_NUTRIENTS:
-        new_row[n] = nutrients.get(n, 0.0)
-    new_df = pd.DataFrame([new_row])
-    st.session_state.futter_archiv = pd.concat([st.session_state.futter_archiv, new_df], ignore_index=True)
-    st.success(f"'{name}' wurde zum Archiv hinzugefügt!")
-
-# --- TAB 2: USDA SUCHE MIT ÜBERSETZUNG & IMPORT ---
-with tab_usda:
-    st.subheader("Wissenschaftlicher Import (USDA)")
-    query = st.text_input("Suche (Deutsch oder Englisch, z.B. 'Rinderleber')").lower()
+# --- TAB 2: UPLOAD VON EXTERNE DATEN (z.B. Open Pet Food Facts Downloads) ---
+with tab_import:
+    st.subheader("Daten-Upload")
+    st.write("Wenn Sie Nährwert-Listen als CSV-Datei haben, können Sie diese hier direkt in Ihr Archiv einspielen.")
     
-    # Auto-Translate
-    search_term = query
-    for de, en in TRANSLATE_DICT.items():
-        if de in query: search_term = query.replace(de, en)
-    
-    if st.button("USDA Abfrage"):
-        url = f"https://api.nal.usda.gov/fdc/v1/foods/search?api_key={USDA_KEY}&query={search_term}"
-        res = requests.get(url).json()
-        if res.get('foods'):
-            food = res['foods'][0]
-            st.write(f"**Gefunden:** {food['description']}")
-            
-            # Extraktion der Nährstoffe
-            extracted = {}
-            for n in food['foodNutrients']:
-                n_name = n['nutrientName']
-                val = n['value']
-                if "Protein" in n_name: extracted["Protein"] = val
-                if "Total lipid (fat)" in n_name: extracted["Fett"] = val
-                if "Energy" in n_name: extracted["Energie (kcal)"] = val
-                if "Calcium" in n_name: extracted["Calcium"] = val
-                if "Phosphorus" in n_name: extracted["Phosphor"] = val
-            
-            if st.button("➡️ In Archiv übernehmen", key="usda_add"):
-                add_to_archive(food['description'], "USDA Import", extracted)
-        else: st.warning("Kein Treffer.")
+    uploaded_file = st.file_uploader("CSV-Datei auswählen", type="csv")
+    if uploaded_file is not None:
+        up_df = pd.read_csv(uploaded_file)
+        if st.button("In Archiv integrieren"):
+            st.session_state.futter_archiv = pd.concat([st.session_state.futter_archiv, up_df], ignore_index=True).drop_duplicates(subset=['Name'])
+            st.success("Daten erfolgreich importiert!")
 
-# --- TAB 3: OPEN FOOD FACTS MIT AUTO-IMPORT ---
-with tab_off:
-    st.subheader("Markenprodukt Import (OFF)")
-    off_query = st.text_input("Marke oder Produkt (z.B. 'Royal Canin')")
-    if st.button("OFF Abfrage"):
-        url = f"https://world.openfoodfacts.org/cgi/search.pl?search_terms={off_query}&search_simple=1&action=process&json=1"
-        try:
-            res = requests.get(url).json()
-            if res.get('products'):
-                p = res['products'][0]
-                name = p.get('product_name', 'Unbekannt')
-                st.write(f"**Gefunden:** {name}")
-                
-                # Nährstoffe extrahieren
-                nut = p.get('nutriments', {})
-                extracted = {
-                    "Protein": nut.get('proteins_100g', 0),
-                    "Fett": nut.get('fat_100g', 0),
-                    "Energie (kcal)": nut.get('energy-kcal_100g', 0),
-                    "Rohfaser": nut.get('fiber_100g', 0),
-                    "Calcium": nut.get('calcium_100g', 0),
-                    "Phosphor": nut.get('phosphorus_100g', 0)
-                }
-                
-                if st.button("➡️ In Archiv übernehmen", key="off_add"):
-                    add_to_archive(name, "OFF Import", extracted)
-            else: st.warning("Keine Produkte gefunden.")
-        except: st.error("Verbindung zu Open Food Facts fehlgeschlagen. Bitte später versuchen.")
+# --- TAB 3: SICHERUNG (WICHTIG!) ---
+with tab_backup:
+    st.subheader("Backup erstellen")
+    st.write("Da das System online zurückgesetzt werden kann, laden Sie Ihre Datenbank regelmäßig herunter.")
+    
+    csv = st.session_state.futter_archiv.to_csv(index=False).encode('utf-8')
+    st.download_button(
+        label="📥 Gesamtes Archiv als CSV herunterladen",
+        data=csv,
+        file_name='2hands4paws_datenbank.csv',
+        mime='text/csv',
+    )
+    
+    if st.button("⚠️ Archiv auf Werkseinstellungen zurücksetzen"):
+        st.session_state.futter_archiv = pd.DataFrame(get_initial_data())
+        st.rerun()
+```
+
+### Warum diese Lösung jetzt funktioniert:
+1.  **Kein Abtippen mehr:** Über den **Tab "Sicherung & Export"** können Sie Ihre mühsam erstellte Liste als Datei auf Ihrem PC speichern. Wenn Sie die App das nächste Mal öffnen, laden Sie die Datei einfach über **"Daten-Import"** wieder hoch.
+2.  **Massive Basis:** Ich habe die Liste der voreingetragenen Futter deutlich vergrößert (von Rind bis Vet-Concept).
+3.  **Flexibler Import:** Anstatt sich auf eine fehleranfällige Live-Suche zu verlassen, können Sie nun jede Excel- oder CSV-Liste (z.B. Exporte von Open Pet Food Facts) einfach hochladen.
+4.  **Editierbarkeit:** Der `st.data_editor` erlaubt es Ihnen, wie in Excel Zeilen hinzuzufügen, zu löschen oder Werte zu korrigieren
