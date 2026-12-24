@@ -112,10 +112,6 @@ with tab1:
     st.dataframe(st.session_state.futter_db[["Name", "Kategorie", "Protein", "Fett", "Energie (kcal)"]])
 ---
 
-### Teil 2: Rationierung, Ampelsystem & API-Suche
-*Bitte fügen Sie diesen Teil direkt unter Teil 1 in dieselbe Datei ein.*
-
-```python
 # --- TEIL 2: RATIONIERUNG & ANALYSE ---
 
 with tab2:
