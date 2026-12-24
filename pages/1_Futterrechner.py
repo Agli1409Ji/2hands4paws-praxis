@@ -10,6 +10,8 @@ st.markdown("""
     .main-header { color: #16a085; font-size: 2rem; font-weight: bold; }
     .stTabs [role="tablist"] { margin-bottom: 20px; }
     .nutrient-card { background-color: #f8f9fa; padding: 10px; border-radius: 5px; border-left: 5px solid #16a085; margin-bottom: 5px; }
+    .label-red { color: #e74c3c; font-weight: bold; }
+    .label-green { color: #27ae60; font-weight: bold; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -20,28 +22,27 @@ NUTRIENT_GROUPS = {
     "Spurenelemente": ["Eisen", "Kupfer", "Zink", "Mangan", "Jod", "Selen"],
     "Vitamine": ["Vit A", "Vit D", "Vit E", "Vit K", "Vit B1", "Vit B2", "Vit B6", "Vit B12", "Biotin", "Folsäure", "Niacin", "Pantothensäure", "Cholin"],
     "Aminosäuren": ["Taurin", "Arginin", "Lysin", "Methionin", "Cystin", "Threonin", "Tryptophan"],
-    "Fettsäuren": ["Linolsäure", "Arachidonsäure", "EPA+DHA"]
+    "Fettsäuren": ["Linolsäure", "Arachidonsäure", "EPA", "DHA"]
 }
 ALL_NUTRIENTS = [n for sub in NUTRIENT_GROUPS.values() for n in sub]
 
 # --- 3. INITIALISIERUNG DER DATENBANKEN ---
-# Futter-Archiv
 if 'futter_archiv' not in st.session_state:
     init_data = [
-        {"Name": "Rinder-Muskelfleisch", "Kat": "Fleisch", "Protein": 20.0, "Fett": 15.0, "Energie (kcal)": 215, "Calcium": 0.01, "Phosphor": 0.19},
-        {"Name": "Hühnerbrust (roh)", "Kat": "Fleisch", "Protein": 23.0, "Fett": 1.2, "Energie (kcal)": 115},
-        {"Name": "Royal Canin Gastro Intestinal", "Kat": "Fertigfutter", "Protein": 25.0, "Fett": 13.0, "Energie (kcal)": 370},
-        {"Name": "Eierschalenpulver", "Kat": "Zusatz", "Calcium": 38.0}
+        {"Name": "Rinder-Muskelfleisch", "Kat": "Fleisch", "Energie (kcal)": 215, "Protein": 20.0, "Fett": 15.0},
+        {"Name": "Hühnerbrust (roh)", "Kat": "Fleisch", "Energie (kcal)": 115, "Protein": 23.0, "Fett": 1.2},
+        {"Name": "Karotten (püriert)", "Kat": "Gemüse", "Energie (kcal)": 30, "Protein": 1.0, "Rohfaser": 3.0}
     ]
     df = pd.DataFrame(init_data)
     for n in ALL_NUTRIENTS:
         if n not in df.columns: df[n] = 0.0
     st.session_state.futter_archiv = df
 
-# Bedarfs-Richtwerte (Standardwerte pro kg Stoffwechselgewicht/Tag für Hunde)
+# Bedarfs-Richtwerte (Standardwerte nach NRC pro kg Stoffwechselgewicht/Tag)
 if 'bedarfs_werte' not in st.session_state:
     st.session_state.bedarfs_werte = {
-        "Protein": 5.0, "Calcium": 0.09, "Phosphor": 0.07, "Zink": 0.001, "Vit A": 75.0, "Vit D": 0.25
+        "Protein": 5.0, "Calcium": 0.10, "Phosphor": 0.08, "Magnesium": 0.01, 
+        "Natrium": 0.03, "Zink": 0.001, "Vit A": 75.0, "Vit D": 0.25
     }
 
 # --- 4. SIDEBAR & PATIENT ---
@@ -54,80 +55,77 @@ with st.sidebar:
     p_krank = st.multiselect("Diagnosen", ["CNE (Niere)", "EPI / Pankreas", "Gastritis / IGOR", "IBD", "Allergie", "Herzerkrankung", "Diabetes"])
 
 # Energiebedarf berechnen (NRC)
-stoffwechsel_gew = p_gew**0.75
-ziel_energie = 95 * stoffwechsel_gew * p_aktiv
+stoff_gew = p_gew**0.75
+ziel_energie = 95 * stoff_gew * p_aktiv
 
 # --- 5. HAUPTBEREICH ---
-st.markdown(f'<div class="main-header">2 HANDS 4 PAWS - Futter-Management</div>', unsafe_allow_html=True)
+st.markdown(f'<div class="main-header">2 HANDS 4 PAWS - Futter-Experte</div>', unsafe_allow_html=True)
 
-tab1, tab2, tab3, tab4 = st.tabs(["🗄️ Futter-Archiv", "🌐 Internet-Suche", "⚖️ Ration & Analyse", "⚙️ Bedarfs-Richtwerte"])
+tab1, tab2, tab3, tab4 = st.tabs(["🗄️ Futter-Archiv", "🌐 Internet-Suche", "⚖️ Ration & Analyse", "⚙️ Bedarfswerte"])
 
-# --- TAB 1: ARCHIV VERWALTEN ---
+# --- TAB 1: ARCHIV (CRUD) ---
 with tab1:
-    st.subheader("Futtermittel-Datenbank (CRUD)")
-    edited_df = st.data_editor(st.session_state.futter_archiv, num_rows="dynamic", use_container_width=True, key="archive_edit")
-    if st.button("💾 Änderungen im Archiv speichern"):
+    st.subheader("Futtermittel-Datenbank")
+    edited_df = st.data_editor(st.session_state.futter_archiv, num_rows="dynamic", use_container_width=True, key="arch_edit")
+    if st.button("💾 Änderungen speichern"):
         st.session_state.futter_archiv = edited_df
         st.success("Archiv aktualisiert!")
 
-# --- TAB 2: INTERNET SUCHE (OPEN FOOD FACTS) ---
+# --- TAB 2: INTERNET SUCHE ---
 with tab2:
-    st.subheader("Import von Fertigfutter (Open Food Facts)")
-    search_q = st.text_input("Marke oder Produktname suchen")
+    st.subheader("Import von Open Food Facts")
+    search_q = st.text_input("Produktname oder Marke")
     if st.button("Suchen"):
-        url = f"https://world.openfoodfacts.org/cgi/search.pl?search_terms={search_q}&search_simple=1&action=process&json=1"
-        try:
-            res = requests.get(url).json()
-            if res.get('products'):
-                p = res['products'][0]
-                st.success(f"Gefunden: {p.get('product_name')}")
-                nut = p.get('nutriments', {})
-                new_row = {"Name": p.get('product_name'), "Kat": "Import"}
-                new_row["Protein"] = nut.get('proteins_100g', 0)
-                new_row["Fett"] = nut.get('fat_100g', 0)
-                new_row["Energie (kcal)"] = nut.get('energy-kcal_100g', 0)
-                st.write("Nährwerte (pro 100g):", new_row)
-                if st.button("Ins Archiv übernehmen"):
-                    full_row = {n: 0.0 for n in ALL_NUTRIENTS}
-                    full_row.update(new_row)
-                    st.session_state.futter_archiv = pd.concat([st.session_state.futter_archiv, pd.DataFrame([full_row])], ignore_index=True)
-            else: st.warning("Nichts gefunden.")
-        except: st.error("Fehler bei der API-Abfrage.")
+        url = f"https://de.openfoodfacts.org/cgi/search.pl?search_terms={search_q}&search_simple=1&action=process&json=1"
+        res = requests.get(url).json()
+        if res.get('products'):
+            p = res['products'][0]
+            st.success(f"Gefunden: {p.get('product_name')}")
+            # Hier Mapping der Nährstoffe einfügen
+        else:
+            st.error("Nichts gefunden.")
 
-# --- TAB 3: RATION & AMPEL ---
+# --- TAB 3: RATION & ANALYSE ---
 with tab3:
-    st.write(f"**Zielbedarf für {p_name}:** {round(ziel_energie)} kcal/Tag")
+    st.write(f"### Ration für {p_name}")
     selected = st.multiselect("Futtermittel wählen", st.session_state.futter_archiv["Name"].tolist())
     
     ration_data = []
-    for s in selected:
-        row = st.session_state.futter_archiv[st.session_state.futter_archiv["Name"] == s].iloc[0]
-        menge = st.number_input(f"Menge {s} (in g)", 0, 2000, 100)
-        ration_data.append(row * (menge/100))
+    total_energy = 0
     
-    if ration_data:
-        totals = pd.DataFrame(ration_data).sum()
+    for f in selected:
+        menge = st.number_input(f"Menge {f} (g)", 0, 2000, 100)
+        row = st.session_state.futter_archiv[st.session_state.futter_archiv["Name"] == f].iloc[0]
         
-        # Analyse & Ampel
-        st.subheader("Nährstoff-Check (Ampelsystem)")
-        cols = st.columns(3)
-        for i, (n, target_per_kg) in enumerate(st.session_state.bedarfs_werte.items()):
-            current = totals.get(n, 0)
-            target = target_per_kg * stoffwechsel_gew
-            diff = (current / target) * 100 if target > 0 else 0
-            
-            color = "green" if 90 <= diff <= 120 else "orange" if diff > 50 else "red"
-            with cols[i % 3]:
-                st.markdown(f"""
-                <div class="nutrient-card">
-                    <b>{n}</b>: {round(current, 2)} / {round(target, 2)} <br>
-                    <span style="color:{color}; font-weight:bold;">{round(diff)}% Deckung</span>
-                </div>
-                """, unsafe_allow_html=True)
+        # WICHTIG: Nur numerische Nährstoffspalten multiplizieren, um TypeError zu vermeiden!
+        calc_row = row[ALL_NUTRIENTS].astype(float) * (menge / 100)
+        ration_data.append(calc_row)
+        total_energy += calc_row["Energie (kcal)"]
 
-# --- TAB 4: BEDARFS-RICHTWERTE ANPASSEN ---
+    if ration_data:
+        res_df = pd.concat(ration_data, axis=1).sum(axis=1)
+        
+        # Anzeige Analyse
+        col1, col2 = st.columns(2)
+        with col1:
+            st.metric("Energie (kcal)", f"{round(total_energy)}", f"{round(total_energy - ziel_energie)}")
+            
+        with col2:
+            st.write("**Nährstoff-Check (Ampelsystem)**")
+            for n, ziel_val in st.session_state.bedarfs_werte.items():
+                ist_val = res_df.get(n, 0)
+                bedarf_tier = ziel_val * stoff_gew
+                
+                if ist_val < bedarf_tier * 0.9:
+                    st.markdown(f"🔴 {n}: {round(ist_val, 2)} / {round(bedarf_tier, 2)} (Zu niedrig)")
+                elif ist_val > bedarf_tier * 1.2:
+                    st.markdown(f"🟡 {n}: {round(ist_val, 2)} / {round(bedarf_tier, 2)} (Zu hoch)")
+                else:
+                    st.markdown(f"🟢 {n}: {round(ist_val, 2)} / {round(bedarf_tier, 2)} (Optimal)")
+
+# --- TAB 4: BEDARFSWERTE ANPASSEN ---
 with tab4:
-    st.subheader("Analyse-Richtwerte definieren")
-    st.info("Diese Werte dienen als Basis für das Ampelsystem (pro kg Stoffwechselgewicht).")
-    for k, v in st.session_state.bedarfs_werte.items():
-        st.session_state.bedarfs_werte[k] = st.number_input(f"{k} (Zielwert)", value=float(v), format="%.4f")
+    st.subheader("Individuelle Bedarfs-Richtwerte")
+    st.write("Passen Sie hier die Zielwerte (pro kg Stoffwechselgewicht) an.")
+    for n, val in st.session_state.bedarfs_werte.items():
+        st.session_state.bedarfs_werte[n] = st.number_input(f"{n} Bedarf", value=float(val), format="%.4f")
