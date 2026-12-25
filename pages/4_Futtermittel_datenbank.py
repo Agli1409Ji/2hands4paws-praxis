@@ -9,12 +9,12 @@ st.set_page_config(page_title="2 HANDS 4 PAWS - Zentraldatenbank", layout="wide"
 # Ihr Dropbox Link bleibt implementiert
 CLOUD_URL = "https://www.dropbox.com/scl/fi/rtv2ehmjrzsu7w84tq0y9/2hands4paws_datenbank.csv?rlkey=s642f9ecetxprxynevl580tue&st=nzd7i2x3&dl=1"
 
-# Strukturierte Spaltenkonfiguration (Basis 100g)
+# Definierte Spaltenstruktur (Basis 100g)
 COLUMNS_CONFIG = {
-    "Name": "Produktname",
+    "Name": "Name",
     "Kat": "Kategorie",
     "Proteinsorte": "Proteinsorte",
-    "Zutatenliste": "Inhaltsstoffe / Zutaten",
+    "Zutatenliste": "Zutaten / Inhaltsstoffe",
     "Alleinfutter?": "Bedarfsgerecht?",
     "Energie (kcal)": "Energie (kcal)",
     "Protein (g)": "Protein (g)",
@@ -53,42 +53,43 @@ COLUMNS_CONFIG = {
     "EPA+DHA (mg)": "EPA+DHA (mg)"
 }
 
-# --- 2. INITIALISIERUNG MIT EXPERTEN-DATEN ---
-def get_full_initial_data():
-    data = [
-        {"Name": "Ziegen-Muskelfleisch", "Kat": "Fleisch", "Proteinsorte": "Ziege", "Zutatenliste": "100% Ziege", "Energie (kcal)": 110, "Protein (g)": 20.0, "Fett (g)": 4.0},
-        {"Name": "Insekten-Protein (Hermetia)", "Kat": "Zusatz", "Proteinsorte": "Insekt", "Zutatenliste": "Hermetia illucens Larven", "Protein (g)": 45.0, "Fett (g)": 10.0},
-        {"Name": "Pferdeleber", "Kat": "Innereien", "Proteinsorte": "Pferd", "Vit A (IE)": 45000, "Kupfer (mg)": 8.0},
-        {"Name": "Royal Canin Hypoallergenic", "Kat": "Diätfutter", "Alleinfutter?": True, "Proteinsorte": "Hydrolysiert", "Energie (kcal)": 380, "Protein (g)": 21.0}
-    ]
-    df = pd.DataFrame(data)
+# --- 2. HILFSFUNKTION: STRUKTUR SICHERSTELLEN ---
+def ensure_structure(df):
+    """Stellt sicher, dass alle definierten Spalten existieren (auch Proteinsorte & Zutaten)"""
     for col in COLUMNS_CONFIG.keys():
         if col not in df.columns:
-            df[col] = 0.0 if col not in ["Name", "Kat", "Proteinsorte", "Zutatenliste", "Alleinfutter?"] else ""
-            if col == "Alleinfutter?": df[col] = False
+            if col == "Alleinfutter?":
+                df[col] = False
+            elif col in ["Name", "Kat", "Proteinsorte", "Zutatenliste"]:
+                df[col] = ""
+            else:
+                df[col] = 0.0
     return df[list(COLUMNS_CONFIG.keys())]
 
-# --- 3. CLOUD-SYNC ---
+# --- 3. INITIALISIERUNG MIT CLOUD-SYNC ---
 if 'futter_archiv' not in st.session_state:
     try:
         response = requests.get(CLOUD_URL)
         if response.status_code == 200:
             csv_data = io.StringIO(response.text)
-            st.session_state.futter_archiv = pd.read_csv(csv_data)
-            st.toast("✅ Cloud-Datenbank geladen!", icon="☁️")
+            df_cloud = pd.read_csv(csv_data)
+            st.session_state.futter_archiv = ensure_structure(df_cloud)
+            st.toast("✅ Cloud-Daten geladen & Struktur aktualisiert!", icon="☁️")
         else:
-            st.session_state.futter_archiv = get_full_initial_data()
+            st.error("Cloud-Verbindung fehlgeschlagen.")
+            st.session_state.futter_archiv = pd.DataFrame(columns=COLUMNS_CONFIG.keys())
     except:
-        st.session_state.futter_archiv = get_full_initial_data()
+        st.session_state.futter_archiv = pd.DataFrame(columns=COLUMNS_CONFIG.keys())
 
 # --- 4. UI ---
-st.title("🗄️ Zentraldatenbank (Allergie-Fokus)")
-st.info("Nutzen Sie die Spalten 'Proteinsorte' und 'Zutatenliste' für Allergiker-Profile.")
+st.title("🗄️ Zentraldatenbank (Struktur-Fix)")
+st.info("Falls Proteinsorte/Zutatenliste fehlten, wurden sie jetzt automatisch hinzugefügt.")
 
-# Konfiguration der Spalten für den Editor
+# Konfiguration des Editors
 column_config = {
     "Proteinsorte": st.column_config.SelectboxColumn("Proteinsorte", options=["Rind", "Huhn", "Pferd", "Ziege", "Lamm", "Wild", "Ente", "Insekt", "Fisch", "Hydrolysiert", "Vegetarisch"]),
-    "Alleinfutter?": st.column_config.CheckboxColumn("Bedarfsgerecht?")
+    "Alleinfutter?": st.column_config.CheckboxColumn("Bedarfsgerecht?"),
+    "Zutatenliste": st.column_config.TextColumn("Inhaltsstoffe / Zutaten", width="large")
 }
 
 edited_df = st.data_editor(
@@ -96,12 +97,19 @@ edited_df = st.data_editor(
     num_rows="dynamic",
     use_container_width=True,
     column_config=column_config,
-    key="editor_allergy_v1"
+    key="editor_fix_v4"
 )
 
-if st.button("💾 Änderungen für Sitzung speichern"):
+if st.button("💾 Änderungen bestätigen"):
     st.session_state.futter_archiv = edited_df
-    st.success("Daten aktualisiert!")
+    st.success("Die neuen Daten (inkl. Allergie-Felder) wurden übernommen!")
 
-csv = edited_df.to_csv(index=False).encode('utf-8')
-st.download_button("📥 Datenbank als CSV sichern (für Dropbox-Upload)", csv, "2hands4paws_datenbank.csv", "text/csv")
+# DOWNLOAD-BEREICH (Um die Cloud-Datei zu aktualisieren)
+st.divider()
+csv = st.session_state.futter_archiv.to_csv(index=False).encode('utf-8')
+st.download_button(
+    label="📥 Aktuellen Stand als CSV herunterladen (Für Cloud-Update)",
+    data=csv,
+    file_name="2hands4paws_datenbank_NEU.csv",
+    mime="text/csv"
+)
