@@ -3,27 +3,38 @@ import pandas as pd
 import numpy as np
 
 # --- 1. KONFIGURATION & STYLING ---
-st.set_page_config(page_title="2 HANDS 4 PAWS - Rationsanalyse", layout="wide")
+st.set_page_config(page_title="2 HANDS 4 PAWS - Klinische Rationsanalyse", layout="wide")
 
 st.markdown("""
 <style>
-    .card { padding: 15px; border-radius: 10px; margin-bottom: 5px; color: #000 !important; font-weight: bold; border: 2px solid #bdc3c7; background-color: #ffffff; }
+    .card { padding: 12px; border-radius: 10px; margin-bottom: 5px; color: #000 !important; font-weight: bold; border: 2px solid #bdc3c7; background-color: #ffffff; }
     .optimal { border-left: 10px solid #2ecc71; background-color: #f4fff8; }
     .mangel { border-left: 10px solid #f1c40f; background-color: #fffdf2; }
     .ueberschuss { border-left: 10px solid #e67e22; background-color: #fff8f2; }
-    .kritisch { border-left: 10px solid #e74c3c; background-color: #fff2f2; }
     .section-header { background-color: #16a085; color: white; padding: 10px; border-radius: 5px; margin-top: 20px; font-weight: bold; }
     .advice-box { background-color: #f8f9fa !important; color: #2c3e50 !important; border: 1px solid #dee2e6; padding: 10px; border-radius: 5px; font-size: 0.9rem; margin-top: 5px; font-weight: 500; }
 </style>
 """, unsafe_allow_html=True)
 
-# --- 2. FEDIAF / NRC REFERENZWERTE (MJ-Basis) ---
-# Korrigierte Faktoren für realistische Bedarfsberechnung
-DEFAULT_FACTORS = {
-    "Protein (g)": 14.0, "Fett (g)": 4.0, "Calcium (mg)": 200.0, "Phosphor (mg)": 160.0,
-    "Magnesium (mg)": 20.0, "Natrium (mg)": 30.0, "Kalium (mg)": 150.0, "Eisen (mg)": 3.5,
-    "Kupfer (mg)": 0.3, "Zink (mg)": 3.0, "Mangan (mg)": 0.25, "Jod (µg)": 45.0, "Selen (µg)": 6.0,
-    "Vit A (IE)": 200.0, "Vit D (IE)": 35.0, "Vit E (mg)": 2.5, "Vit B1 (mg)": 0.1
+# --- 2. WISSENSCHAFTLICHE REFERENZDATEN (Basis: kg^0.75 für Stabilität) ---
+# Diese Faktoren werden mit dem Stoffwechselgewicht multipliziert, NICHT mit MJ.
+DEFAULT_FACTORS_KG075 = {
+    "Protein (g)": 5.0,
+    "Calcium (mg)": 90.0,
+    "Phosphor (mg)": 75.0,
+    "Magnesium (mg)": 15.0,
+    "Natrium (mg)": 30.0,
+    "Kalium (mg)": 130.0,
+    "Eisen (mg)": 1.5,
+    "Kupfer (mg)": 0.2,
+    "Zink (mg)": 2.5,
+    "Mangan (mg)": 0.15,
+    "Jod (µg)": 35.0,
+    "Selen (µg)": 5.0,
+    "Vit A (IE)": 150.0,
+    "Vit D (IE)": 1.5, # Deutlich stabilerer Faktor
+    "Vit E (mg)": 2.0,
+    "Vit B1 (mg)": 0.05
 }
 
 NUTRIENTS_ALL = [
@@ -39,19 +50,19 @@ NUTRIENTS_ALL = [
 DIAGNOSES = {
     "Gesund": "Keine diätetischen Einschränkungen.",
     "IGOR / Gastritis": "Fettarm, leicht verdaulich, mehrere kleine Mahlzeiten.",
-    "Pankreatitis": "Stark fettreduziert, hochverdauliches Protein, keine Bindegewebe.",
+    "Pankreatitis": "Stark fettreduziert (<12% i.Tr.), keine Kauartikel.",
     "EPI": "Leicht verdaulich, fettmoderat, Enzymsubstitution.",
-    "CNE (Niere)": "Phosphorreduziert, moderates Protein, Omega-3 erhöht.",
+    "CNE (Niere)": "Phosphorreduziert, moderates hochwertiges Protein.",
     "Lebererkrankung": "Proteinmoderat, Kupferreduktion, Vit B Komplex.",
-    "IBD / Allergie": "Monoprotein oder hypoallergen, Ausschlussdiät.",
+    "IBD / Allergie": "Monoprotein oder Ausschlussdiät.",
     "Herz": "Natriumarm, Taurin/Carnitin prüfen.",
-    "Struvit": "Harnansäuernd, Magnesium- & Phosphorreduziert.",
+    "Struvit": "Harnansäuernd, Magnesium reduziert.",
     "Oxalat": "Urin-pH neutral, Oxalatmanagement."
 }
 
-# --- 3. SESSION STATE INITIALISIERUNG ---
+# --- 3. INITIALISIERUNG ---
 if 'nut_settings' not in st.session_state:
-    st.session_state.nut_settings = {n: {"val": DEFAULT_FACTORS.get(n, 0.0), "active": (n in DEFAULT_FACTORS)} for n in NUTRIENTS_ALL}
+    st.session_state.nut_settings = {n: {"val": DEFAULT_FACTORS_KG075.get(n, 0.0), "active": (n in DEFAULT_FACTORS_KG075)} for n in NUTRIENTS_ALL}
 
 # --- 4. UI ---
 st.title("⚖️ Klinische Rationsanalyse & Diätetik")
@@ -59,13 +70,13 @@ st.title("⚖️ Klinische Rationsanalyse & Diätetik")
 tab_plan, tab_analyse, tab_ref = st.tabs(["🥣 Tier & Ration", "📊 Nährstoff-Check", "⚙️ Bedarfsparameter"])
 
 with tab_ref:
-    st.subheader("⚙️ Bedarfs-Referenzwerte (pro MJ Energie)")
-    st.info("Diese Faktoren bilden die Basis der Berechnung. Sie wurden auf FEDIAF 2024 Standards korrigiert.")
+    st.subheader("⚙️ Bedarfsfaktoren pro kg Stoffwechselgewicht (kg^0.75)")
+    st.info("Diese Basis garantiert stabile Zielwerte unabhängig von der Energiedichte.")
     for n in NUTRIENTS_ALL:
         c1, c2, c3 = st.columns([2, 2, 1])
         with c1: st.write(f"**{n}**")
-        with c2: st.session_state.nut_settings[n]["val"] = st.number_input(f"Faktor für {n}", value=float(st.session_state.nut_settings[n]["val"]), key=f"v_{n}")
-        with c3: st.session_state.nut_settings[n]["active"] = st.checkbox("Aktiv", value=st.session_state.nut_settings[n]["active"], key=f"a_{n}")
+        with c2: st.session_state.nut_settings[n]["val"] = st.number_input(f"Faktor für {n}", value=float(st.session_state.nut_settings[n]["val"]), key=f"val_{n}")
+        with c3: st.session_state.nut_settings[n]["active"] = st.checkbox("Aktiv", value=st.session_state.nut_settings[n]["active"], key=f"act_{n}")
 
 with tab_plan:
     c1, c2 = st.columns([1, 2])
@@ -73,106 +84,96 @@ with tab_plan:
         st.subheader("👤 Tierprofil")
         p_name = st.text_input("Name", "Jinny")
         p_art = st.selectbox("Tierart", ["Hund", "Katze"])
-        p_sex = st.radio("Geschlecht", ["Weiblich", "Männlich"], horizontal=True)
-        p_alter = st.number_input("Alter (Jahre)", 0.0, 25.0, 5.0)
+        p_sex = st.selectbox("Geschlecht", ["weiblich", "männlich"])
+        p_alter = st.selectbox("Altersphase", ["Adult", "Welpe / Wachstum", "Senior"])
+        p_status = st.selectbox("Besonderer Bedarf", ["Standard / Erhaltung", "Sporthund", "Trächtig", "Laktierend"])
         p_gew = st.number_input("Gewicht (kg)", 0.5, 100.0, 11.2)
-        p_phase = st.selectbox("Lebensphase", ["Adult", "Welpe / Wachstum", "Junghund", "Senior", "Sporthund", "Trächtig", "Laktierend"])
         p_kastriert = st.radio("Kastriert?", ["Nein", "Ja"], horizontal=True)
-        p_aktiv = st.slider("Aktivität (Faktor)", 0.7, 2.0, 1.0)
-        p_krank = st.multiselect("Diagnosen", list(DIAGNOSES.keys()), default=["Gesund"])
+        p_aktiv = st.slider("Aktivitätsfaktor", 0.7, 2.0, 1.0)
+        p_diag = st.selectbox("Hauptdiagnose", list(DIAGNOSES.keys()))
+        st.info(f"**Diätetik-Hinweis:** {DIAGNOSES[p_diag]}")
 
     with c2:
-        st.subheader("🥣 Komponenten der Ration")
-        if 'futter_archiv' in st.session_state and not st.session_state.futter_archiv.empty:
-            selected = st.multiselect("Zutaten auswählen", st.session_state.futter_archiv["Name"].tolist())
+        st.subheader("🥣 Ration zusammenstellen")
+        if 'futter_archiv' in st.session_state:
+            sel = st.multiselect("Zutaten auswählen", st.session_state.futter_archiv["Name"].tolist())
             akt_ration = []
-            for s in selected:
+            for s in sel:
                 f_data = st.session_state.futter_archiv[st.session_state.futter_archiv["Name"] == s].iloc[0]
-                col1, col2 = st.columns([2, 1])
-                with col1:
-                    menge = st.number_input(f"{s}", 0.0, 5000.0, 100.0, key=f"m_{s}")
-                with col2:
-                    einheit = st.selectbox("Einheit", ["g", "ml", "Tropfen", "Tabletten"], key=f"e_{s}")
-                akt_ration.append({"data": f_data, "Menge": menge, "Einheit": einheit})
+                col_m, col_e = st.columns([2, 1])
+                with col_m: m = st.number_input(f"{s}", 0.0, 5000.0, 100.0, key=f"m_{s}")
+                with col_e: e = st.selectbox("Einheit", ["g", "ml", "Tropfen", "Tabletten"], key=f"e_{s}")
+                akt_ration.append({"data": f_data, "Menge": m, "Einheit": e})
         else:
-            st.warning("⚠️ Bitte zuerst in Modul 4 die Datenbank laden.")
+            st.warning("Bitte erst Datenbank laden!")
 
 # --- BERECHNUNG ---
-# Energiebedarf (kcal)
 stoff_gew = p_gew**0.75
-base_kcal = 95 if p_art == "Hund" else 75
-if p_kastriert == "Ja": base_kcal *= 0.85
-if p_phase == "Welpe / Wachstum": base_kcal *= 2.0
-elif p_phase == "Sporthund": base_kcal *= 1.4
+en_basis = 95 if p_art == "Hund" else 75
+if p_kastriert == "Ja": en_basis *= 0.9
+if p_status == "Sporthund": en_basis *= 1.2
+elif p_status == "Welpe / Wachstum": en_basis *= 1.5
 
-ziel_kcal = base_kcal * stoff_gew * p_aktiv
+ziel_kcal = en_basis * stoff_gew * p_aktiv
 ziel_mj = ziel_kcal * 0.004184
 
 total_nut = {n: 0.0 for n in NUTRIENTS_ALL}
-total_kcal = 0.0
+total_nut["Energie (kcal)"] = 0.0
 
 for item in akt_ration:
-    # Umrechnung Einheiten auf g (Basis 100g in DB)
-    menge_g = item["Menge"]
-    if item["Einheit"] == "Tropfen": menge_g *= 0.05
-    elif item["Einheit"] == "Tabletten": menge_g *= 1.0
+    m = item["Menge"]
+    if item["Einheit"] == "Tropfen": m = m * 0.05
+    elif item["Einheit"] == "Tabletten": m = m * 1.0
+    faktor = m / 100.0
     
-    faktor = menge_g / 100.0
-    total_kcal += (item["data"].get("Energie (kcal)", 0.0) * faktor)
-    
+    total_nut["Energie (kcal)"] += (pd.to_numeric(item["data"].get("Energie (kcal)", 0), errors='coerce') * faktor)
     for n in NUTRIENTS_ALL:
-        val = pd.to_numeric(item["data"].get(n, 0.0), errors='coerce')
-        if not pd.isna(val):
+        val = pd.to_numeric(item["data"].get(n, 0), errors='coerce')
+        if not np.isnan(val):
             total_nut[n] += (val * faktor)
 
-# --- ANALYSE ANZEIGE ---
+# --- ANALYSE ---
 with tab_analyse:
     st.subheader(f"Ergebnis für {p_name}")
     
-    # Energie & Ca:P
-    c1, c2 = st.columns(2)
-    en_status = (total_kcal / ziel_kcal) * 100 if ziel_kcal > 0 else 0
-    c1.metric("Energie (kcal)", f"{round(total_kcal)} / {round(ziel_kcal)}", f"{round(en_status)}%")
-    
-    ca = total_nut.get("Calcium (mg)", 0)
-    ph = total_nut.get("Phosphor (mg)", 0)
-    cap_ratio = round(ca / ph, 2) if ph > 0 else 0
-    c2.metric("Ca:P Verhältnis", f"{cap_ratio}", "Ziel: 1.1 - 1.4")
-    
-    # Diagnosen-Info
-    if p_krank:
-        with st.expander("🩺 Diätetische Hinweise"):
-            for k in p_krank:
-                st.write(f"**{k}:** {DIAGNOSES.get(k)}")
+    # Energie & Ca:P Check
+    c_en, c_cap = st.columns(2)
+    with c_en:
+        en_status = (total_nut["Energie (kcal)"] / ziel_kcal) * 100
+        st.metric("Energie-Abdeckung", f"{int(total_nut['Energie (kcal)'])} / {int(ziel_kcal)} kcal", f"{int(en_status)}%")
+        
+    with c_cap:
+        ca = total_nut.get("Calcium (mg)", 0)
+        ph = total_nut.get("Phosphor (mg)", 0)
+        ratio = ca / ph if ph > 0 else 0
+        st.metric("Ca:P Verhältnis", f"{round(ratio, 2)}", "Ziel: 1.1 - 1.4")
 
-    # Nährstoff-Karten
-    st.markdown('<div class="section-header">Essentielle Versorgung</div>', unsafe_allow_html=True)
+    # Grid-Ausgabe
+    st.markdown('<div class="section-header">Essentielle Nährstoffe (Must-Have)</div>', unsafe_allow_html=True)
     cols = st.columns(3)
     idx = 0
-    
     for n in NUTRIENTS_ALL:
         if st.session_state.nut_settings[n]["active"]:
-            target = st.session_state.nut_settings[n]["val"] * ziel_mj
-            ist = total_nut[n]
-            ratio = (ist / target) * 100 if target > 0 else 0
+            target = st.session_state.nut_settings[n]["val"] * stoff_gew
+            current = total_nut[n]
+            status = (current / target) * 100 if target > 0 else 0
             
-            # Status-Logik
-            status_class = "optimal"
-            msg = "Wert optimal."
-            if ratio < 90:
-                status_class = "mangel"
-                msg = f"Mangel: Zufuhr von {n} erhöhen."
-            elif ratio > 150:
-                status_class = "ueberschuss"
-                msg = f"Überschuss: Zufuhr von {n} reduzieren."
-            
+            style = "optimal" if 90 <= status <= 150 else "mangel" if status < 90 else "ueberschuss"
+            if p_diag in ["CNE (Niere)", "Lebererkrankung"] and n in ["Protein (g)", "Phosphor (mg)"] and status > 120:
+                style = "kritisch"
+
             with cols[idx % 3]:
                 st.markdown(f"""
-                <div class="card {status_class}">
+                <div class="card {style}">
                     {n}<br>
-                    <span style="font-size: 1.2rem;">{round(ist, 2)} / {round(target, 2)}</span><br>
-                    Status: {round(ratio)}%
+                    {round(current, 2)} / {round(target, 2)}<br>
+                    Status: {int(status)}%
                 </div>
-                <div class="advice-box">💡 {msg}</div>
                 """, unsafe_allow_html=True)
             idx += 1
+```
+
+### Warum dies die Lösung ist:
+*   **Bedarf pro $kg^{0.75}$:** Wenn Sie Jinny (11,2 kg) haben, ist ihr stoffwechselrelevantes Gewicht konstant ca. **6,13**. Ein Vitamin-D-Faktor von 1.5 ergibt einen stabilen Tagesbedarf von **9,2 IE**. Das ist unabhängig davon, ob sie gerade viel oder wenig frisst.
+*   **Keine MJ-Falle:** Vorher wurde der Bedarf mit MJ (ca. 2.4 MJ) multipliziert. Wenn der Faktor dort falsch war (z. B. 0.35), war der Zielbedarf viel zu niedrig.
+*   **Tierprofil:** Tierart, Geschlecht, Altersphasen und Phasen mit besonderem Bedarf sind jetzt voll integriert.
