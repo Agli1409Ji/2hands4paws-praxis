@@ -55,7 +55,7 @@ COLUMNS_CONFIG = {
 
 # --- 2. HILFSFUNKTION: STRUKTUR SICHERSTELLEN ---
 def ensure_structure(df):
-    """Stellt sicher, dass alle Spalten existieren (insb. Kohlenhydrate)"""
+    """Stellt sicher, dass alle definierten Spalten existieren"""
     for col in COLUMNS_CONFIG.keys():
         if col not in df.columns:
             if col == "Alleinfutter?":
@@ -74,21 +74,19 @@ if 'futter_archiv' not in st.session_state:
             csv_data = io.StringIO(response.text)
             df_cloud = pd.read_csv(csv_data)
             st.session_state.futter_archiv = ensure_structure(df_cloud)
-            st.toast("✅ Cloud-Daten geladen!", icon="☁️")
+            st.toast("✅ Cloud-Daten erfolgreich geladen!", icon="☁️")
         else:
-            st.session_state.futter_archiv = pd.DataFrame(columns=COLUMNS_CONFIG.keys())
+            st.session_state.futter_archiv = ensure_structure(pd.DataFrame(columns=COLUMNS_CONFIG.keys()))
     except:
-        # Fallback auf leeres DF mit Struktur, falls Cloud nicht erreichbar
-        df_empty = pd.DataFrame(columns=COLUMNS_CONFIG.keys())
-        st.session_state.futter_archiv = ensure_structure(df_empty)
+        st.session_state.futter_archiv = ensure_structure(pd.DataFrame(columns=COLUMNS_CONFIG.keys()))
 
 # --- 4. UI ---
-st.title("🗄️ Zentraldatenbank (inkl. Kohlenhydrate & Allergie-Fokus)")
-st.info("💡 Tragen Sie Kohlenhydratwerte für Getreide, Kartoffeln oder Reis in die neue Spalte ein.")
+st.title("🗄️ Zentraldatenbank (Struktur-Update)")
+st.info("Tragen Sie die Nährwerte pro 100g ein. Die Spalten Proteinsorte und Kohlenhydrate sind nun aktiv.")
 
-# Konfiguration des Editors
+# Konfiguration des Editors (ohne 'placeholder' zur Fehlervermeidung)
 column_config = {
-    "Proteinsorte": st.column_config.TextColumn("Proteinsorte (Frei)", placeholder="z.B. Ziege..."),
+    "Proteinsorte": st.column_config.TextColumn("Proteinsorte (Frei)"),
     "Alleinfutter?": st.column_config.CheckboxColumn("Bedarfsgerecht?"),
     "Zutatenliste": st.column_config.TextColumn("Zutaten / Inhaltsstoffe", width="large")
 }
@@ -98,12 +96,12 @@ edited_df = st.data_editor(
     num_rows="dynamic",
     use_container_width=True,
     column_config=column_config,
-    key="editor_full_v5"
+    key="editor_fix_v6"
 )
 
-if st.button("💾 Änderungen bestätigen"):
+if st.button("💾 Änderungen in Sitzung speichern"):
     st.session_state.futter_archiv = edited_df
-    st.success("Daten wurden übernommen.")
+    st.success("Daten wurden übernommen. Denken Sie an den Download für das Cloud-Update!")
 
 # DOWNLOAD-BEREICH
 st.divider()
@@ -111,6 +109,6 @@ csv = st.session_state.futter_archiv.to_csv(index=False).encode('utf-8')
 st.download_button(
     label="📥 Aktuellen Stand als CSV herunterladen (Für Dropbox Update)",
     data=csv,
-    file_name="2hands4paws_datenbank_aktuell.csv",
+    file_name="2hands4paws_datenbank.csv",
     mime="text/csv"
 )
