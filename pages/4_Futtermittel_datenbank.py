@@ -1,87 +1,54 @@
 import streamlit as st
 import pandas as pd
-import io
-import requests
+import dropbox
+from io import BytesIO, StringIO
 
-# --- 1. KONFIGURATION ---
-st.set_page_config(page_title="2 HANDS 4 PAWS - Zentraldatenbank", layout="wide")
+# --- 1. DROPBOX KONFIGURATION ---
+APP_KEY = 'c3fy03n6j1fv0sn'
+APP_SECRET = 'nd0goiztd27puke'
+REFRESH_TOKEN = 'sl.u.AG-V1Y9vrjVLJP7Z3DBbAt6VkZtChNGF2EP16jCFu0dnmJUX4_bOUJVsBig-Ro-3gP-xiK-0lhfyjt2tMbllmQeoSMTtsgsQ4Z3ycfpH8u6scEqUXBAn9Ct8MR6pBErdOQy3zrKQZ7D1mZMtdeD8mFl7q9Zq0QpJby1YNX_UM8qC1FuPA7ySVo1g1MoooNapoXg4NbPvz9uX9yTpCCR7aSSOq4fqrSTclw52M0MWzDi30mUZJywC5WI0z4iXSUPRqQap1QbBzkeKCy64B13Q_W5vangZjSCwJV6zTNbDQ88FVjTbe8I4hQU3Zq-ADkZSp_TKjb0_mXJn_oZbjURtzOqCLnqQlT-GUjJ1-_q5szyKAYuYJxIk9-VZEiefgN_Xqcck7uJeO40RyOm3iBFiYvbckboXY8sw8d1T_0_gG6n80mo2VZuNo0blS9zPzJ9gm6-Cvzr43OODNYvSxrGKu-0za99khJq_kSwhUd4o2-Eq0-dQ4lpOiOa-S4ci2CKXzFA9lJEihh3Eyo3SVm0T4p0CtaraOZsF0ikKp9JunqdyMUXTRqejdq55ZMhnVAUeOPBil4NusIoABkH5XdjocXwr4Vme9MTNq86NepZpBWD5JGBZcwYVoxvFa_vwTwHpbKa62PJkZJ_OvDBdyzKHvWai84XkZvj9RjsiMrGG6sWKcyADISUJIkA91AcTKEaRc6SnOoi5GWLdZKez2W_KFzKpVAKtxd84HHlIL5zFXDjui2VgYZtv1kHi5HT5H1UDtBsNzkbSY0oOhepsEoT3RN1KC7uJMVXNA2y-XCYV-0b18F96_zWxDxWmbWiMWuuyqgMcXMPriyfYUsMFvYrLV-0V3TcSnzBv5LsosGaaMcaMxbi7geyNCrCyQaVx9O4gEc8TbrP5vE60CR56GPJb6JAQPVI8UV1TuqB3OsDxMrZGkVEje1Jghf_h9QwajBwa8pj3XDbLxkPstuYhAp8jVG4jJ8DXWwsmgoT5luFZKbgY4Gc2Q62Kcsvtz_nCiIoW9jo34A-1LxFOs28IFflP-SUdVtbM-nC7WLtYNdyqhp3BgGr3DjWPdaU7PC0JpAc-x2QcnMFJR_zwnKrlvEoUHa96nNEb2mVYvZbR2iiZ5pDaZy7HWacynLQmkFyBAB1eY3Wkf_VMM1GUnNWg7-EN4-8ZySEHcy2Wr7IWmzpfQbulmHCRoSDFLROssiHBVJa59KBaGPtQY2CgXkxzMooZ967S6dk6HTdpodBZDXNAQNjCXW4BKNCzxCArpywCua8XctyNfg8qddfPx5QCI4YFwowiMuTizQQlZagSRf35JNZkZ08EcT_2OzOASI0-D2vWne9iyWDVuoWEe6cZBpmdgysVhNxhq7sXro2AiBItRLkxWzPLbcuLG5byB8QIHLHuCRFp7O97BS3Ngr5hzRH48meYpoqIIFXXkGB_-kXg5cJ3S-ym-BfewxPfXpxngohm8tw'
+FILE_PATH = '/futtermittel_datenbank.csv'
 
-CLOUD_URL = "https://www.dropbox.com/scl/fi/rtv2ehmjrzsu7w84tq0y9/2hands4paws_datenbank.csv?rlkey=s642f9ecetxprxynevl580tue&st=nzd7i2x3&dl=1"
+# --- 2. DROPBOX FUNKTIONEN ---
+def get_dropbox_client():
+    return dropbox.Dropbox(oauth2_access_token=REFRESH_TOKEN, app_key=APP_KEY, app_secret=APP_SECRET)
 
-COLUMNS_CONFIG = {
-    "Name": "Name", "Kat": "Kategorie", "Proteinsorte": "Proteinsorte",
-    "Zutatenliste": "Zutaten / Inhaltsstoffe", "Alleinfutter?": "Bedarfsgerecht?",
-    "Energie (kcal)": "Energie (kcal)", "Protein (g)": "Protein (g)",
-    "Fett (g)": "Fett (g)", "Kohlenhydrate (g)": "Kohlenhydrate (g)",
-    "Rohfaser (g)": "Rohfaser (g)", "Rohasche (g)": "Rohasche (g)",
-    "Feuchtigkeit (g)": "Feuchtigkeit (g)", "Calcium (mg)": "Calcium (mg)",
-    "Phosphor (mg)": "Phosphor (mg)", "Magnesium (mg)": "Magnesium (mg)",
-    "Natrium (mg)": "Natrium (mg)", "Kalium (mg)": "Kalium (mg)",
-    "Eisen (mg)": "Eisen (mg)", "Kupfer (mg)": "Kupfer (mg)",
-    "Zink (mg)": "Zink (mg)", "Mangan (mg)": "Mangan (mg)",
-    "Jod (µg)": "Jod (µg)", "Selen (µg)": "Selen (µg)",
-    "Vit A (IE)": "Vit A (IE)", "Vit D (IE)": "Vit D (IE)",
-    "Vit E (mg)": "Vit E (mg)", "Vit K (mg)": "Vit K (mg)",
-    "Vit C (mg)": "Vit C (mg)", "Vit B1 (mg)": "Vit B1 (mg)",
-    "Vit B2 (mg)": "Vit B2 (mg)", "Vit B6 (mg)": "Vit B6 (mg)",
-    "Vit B12 (µg)": "Vit B12 (µg)", "Biotin (µg)": "Biotin (µg)",
-    "Folsäure (mg)": "Folsäure (mg)", "Niacin (mg)": "Niacin (mg)",
-    "Pantothensäure (mg)": "Pantothen (mg)", "Taurin (mg)": "Taurin (mg)",
-    "Linolsäure (g)": "Linolsäure (g)", "Arachidonsäure (g)": "Arachidon (g)",
-    "EPA+DHA (mg)": "EPA+DHA (mg)"
-}
-
-def clean_dataframe(df):
-    """Erzwingt korrekte Datentypen und Spalten"""
-    # Fehlende Spalten ergänzen
-    for col in COLUMNS_CONFIG.keys():
-        if col not in df.columns:
-            df[col] = False if col == "Alleinfutter?" else (0.0 if col not in ["Name", "Kat", "Proteinsorte", "Zutatenliste"] else "")
-    
-    # Spalten sortieren
-    df = df[list(COLUMNS_CONFIG.keys())]
-    
-    # Numerische Werte erzwingen (verhindert Crash im Editor)
-    num_cols = [c for c in COLUMNS_CONFIG.keys() if c not in ["Name", "Kat", "Proteinsorte", "Zutatenliste", "Alleinfutter?"]]
-    for col in num_cols:
-        df[col] = pd.to_numeric(df[col], errors='coerce').fillna(0.0)
-    
-    df["Alleinfutter?"] = df["Alleinfutter?"].astype(bool)
-    return df
-
-# Initialisierung
-if 'futter_archiv' not in st.session_state:
+def load_data():
     try:
-        r = requests.get(CLOUD_URL, timeout=10)
-        if r.status_code == 200:
-            df = pd.read_csv(io.StringIO(r.text))
-            st.session_state.futter_archiv = clean_dataframe(df)
-            st.toast("✅ Datenbank synchronisiert")
-        else:
-            st.session_state.futter_archiv = clean_dataframe(pd.DataFrame(columns=COLUMNS_CONFIG.keys()))
-    except:
-        st.session_state.futter_archiv = clean_dataframe(pd.DataFrame(columns=COLUMNS_CONFIG.keys()))
+        dbx = get_dropbox_client()
+        _, res = dbx.files_download(FILE_PATH)
+        return pd.read_csv(BytesIO(res.content))
+    except Exception as e:
+        st.error(f"Fehler beim Laden: {e}")
+        return pd.DataFrame()
 
-st.title("🗄️ Zentraldatenbank (Struktur-Update)")
+def save_data(df):
+    try:
+        dbx = get_dropbox_client()
+        csv_buffer = StringIO()
+        df.to_csv(csv_buffer, index=False)
+        dbx.files_upload(csv_buffer.getvalue().encode(), FILE_PATH, mode=dropbox.files.WriteMode.overwrite)
+        st.success("✅ Erfolgreich in Dropbox gespeichert!")
+    except Exception as e:
+        st.error(f"Fehler beim Speichern: {e}")
 
-# Editor mit eindeutigem Key
-try:
-    edited_df = st.data_editor(
-        st.session_state.futter_archiv,
-        num_rows="dynamic",
-        use_container_width=True,
-        key="editor_safe_v7"
-    )
-    
-    if st.button("💾 Änderungen in Sitzung übernehmen"):
-        st.session_state.futter_archiv = clean_dataframe(edited_df)
-        st.success("Daten wurden validiert und gespeichert.")
-except Exception as e:
-    st.error(f"Fehler beim Laden des Editors: {e}")
-    if st.button("Datenbank zurücksetzen"):
-        st.session_state.futter_archiv = clean_dataframe(pd.DataFrame(columns=COLUMNS_CONFIG.keys()))
-        st.rerun()
+# --- 3. APP INTERFACE ---
+st.set_page_config(page_title="Futtermittel Datenbank", layout="wide")
+st.title("🌾 Futtermittel Datenbank (Live-Synchronisation)")
+
+if 'df_futter' not in st.session_state:
+    st.session_state.df_futter = load_data()
+
+st.info("💡 Änderungen in der Tabelle unten vornehmen und danach auf 'Speichern' klicken.")
+
+# Editor
+edited_df = st.data_editor(st.session_state.df_futter, num_rows="dynamic", use_container_width=True)
+
+if st.button("💾 Änderungen dauerhaft in Dropbox speichern"):
+    save_data(edited_df)
+    st.session_state.df_futter = edited_df
 
 st.divider()
-csv = st.session_state.futter_archiv.to_csv(index=False).encode('utf-8')
-st.download_button("📥 Als CSV für Dropbox herunterladen", data=csv, file_name="2hands4paws_datenbank.csv", mime="text/csv")
+if st.button("🔄 Daten neu aus Dropbox laden"):
+    st.session_state.df_futter = load_data()
+    st.rerun()
