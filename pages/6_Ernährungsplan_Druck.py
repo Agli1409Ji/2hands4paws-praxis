@@ -1,74 +1,79 @@
 import streamlit as st
 import pandas as pd
 from datetime import date
+import streamlit.components.v1 as components
 
-# --- 1. KONFIGURATION & DRUCK-STYLING ---
+# --- 1. KONFIGURATION ---
 st.set_page_config(page_title="2 HANDS 4 PAWS - Ernährungsplan", layout="wide")
 
+# --- 2. CSS FÜR OPTIK & DRUCK ---
 st.markdown("""
 <style>
-    /* Hintergrund für die App-Ansicht (Kontrast) */
-    .main { background-color: #f5f5f5 !important; }
+    /* App-Hintergrund dunkel lassen, aber Plan-Bereich weiß */
+    .main { background-color: #262730 !important; }
     
-    /* Der eigentliche Plan-Container */
-    .print-container { 
-        background-color: white !important; 
-        padding: 30px; 
-        color: black !important; 
+    /* Der Plan als weißes Blatt Papier */
+    .paper-sheet {
+        background-color: white !important;
+        color: black !important;
+        padding: 40px !important;
+        margin: 20px auto !important;
+        max-width: 850px;
+        min-height: 1100px;
         border-radius: 5px;
-        box-shadow: 0 0 10px rgba(0,0,0,0.1);
-        font-family: 'Helvetica', 'Arial', sans-serif;
+        box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        font-family: 'Arial', sans-serif;
     }
-    
-    .header-box { border-bottom: 3px solid #16a085; margin-bottom: 20px; padding-bottom: 10px; }
-    .header-box h1 { color: #16a085 !important; margin-bottom: 5px; }
-    
-    .validity-info { font-size: 1.1rem; font-weight: bold; color: #2c3e50; margin-bottom: 20px; }
-    
-    .section-title { 
-        border-bottom: 2px solid #eee;
-        padding: 5px 0; 
-        font-weight: bold; 
-        margin-top: 20px; 
-        color: #16a085 !important;
-        font-size: 1.2rem;
-    }
-    
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-    th { background-color: #f8f9fa; border: 1px solid #dee2e6; padding: 10px; text-align: left; color: black !important; }
-    td { border: 1px solid #dee2e6; padding: 10px; text-align: left; color: black !important; }
 
-    /* DRUCK-STEUERUNG */
+    /* Überschriften-Farben im Plan */
+    .paper-sheet h1, .paper-sheet h2, .paper-sheet h3 {
+        color: #16a085 !important;
+        margin-top: 10px;
+    }
+
+    /* Tabellen-Styling für Lesbarkeit */
+    .paper-sheet table {
+        width: 100%;
+        border-collapse: collapse;
+        color: black !important;
+        margin: 15px 0;
+    }
+    .paper-sheet th {
+        background-color: #f2f2f2 !important;
+        border-bottom: 2px solid #16a085 !important;
+        padding: 10px;
+        text-align: left;
+    }
+    .paper-sheet td {
+        border-bottom: 1px solid #ddd !important;
+        padding: 10px;
+    }
+
+    /* DRUCK-EINSTELLUNGEN */
     @media print {
-        /* Sidebar, Header, Footer und Buttons komplett entfernen */
-        section[data-testid="stSidebar"], 
-        header, 
-        footer, 
-        .stButton, 
-        .no-print {
+        @page { 
+            margin: 10mm; /* Verhindert oft automatisch Kopf/Fußzeilen */
+        }
+        /* Alles ausblenden außer dem paper-sheet */
+        header, footer, [data-testid="stSidebar"], .stButton, .no-print {
             display: none !important;
         }
-        
-        .main .block-container {
-            padding: 0 !important;
-            margin: 0 !important;
+        .main, .stApp {
+            background-color: white !important;
         }
-        
-        .print-container {
+        .paper-sheet {
             box-shadow: none !important;
-            border: none !important;
-            width: 100% !important;
+            margin: 0 !important;
             padding: 0 !important;
+            width: 100% !important;
         }
-        
-        body { background-color: white !important; }
     }
 </style>
 """, unsafe_allow_html=True)
 
-# --- 2. DATENABRUF ---
+# --- 3. DATENABRUF ---
 if 'aktuelle_ration' not in st.session_state:
-    st.warning("⚠️ Keine aktiven Rationsdaten gefunden. Bitte erstellen Sie eine Ration im Rations-Rechner.")
+    st.warning("⚠️ Keine Daten vorhanden. Bitte im Rations-Rechner eine Ration erstellen.")
     st.stop()
 
 data = st.session_state.aktuelle_ration
@@ -76,72 +81,76 @@ tier = data.get("tier_info", {})
 ration = data.get("komponenten", [])
 analyse = data.get("analyse_ergebnis", {})
 
-# --- 3. SIDEBAR-OPTIONEN ---
+# --- 4. SIDEBAR ---
 with st.sidebar:
     st.header("📄 Plan-Optionen")
-    halter_name = st.text_input("Name des Halters", "Halter-Name")
+    halter = st.text_input("Tierhalter Name", "Halter-Name")
     datum_von = st.date_input("Gültig ab", date.today())
-    
-    datum_bis_aktiv = st.checkbox("Gültigkeitsende anzeigen?")
-    datum_bis = None
-    if datum_bis_aktiv:
-        datum_bis = st.date_input("Gültig bis", date.today())
+    datum_bis_aktiv = st.checkbox("Befristeter Plan (Gültig bis)?")
+    datum_bis = st.date_input("Gültig bis", date.today()) if datum_bis_aktiv else None
     
     st.divider()
-    fütterungshinweise = st.text_area("Individuelle Fütterungshinweise", "Portionen auf 2-3 Mahlzeiten verteilen.")
-    zusatz_notizen = st.text_area("Zusätzliche Notizen", "")
-    
+    hinweise = st.text_area("Fütterungshinweise", "Portionen auf 2-3 Mahlzeiten aufteilen.")
+    notizen = st.text_area("Individuelle Ergänzungen", "")
+
     st.divider()
-    # Druck-Trick via HTML/JS
-    st.markdown('<button onclick="window.print()" style="width:100%; height:40px; background-color:#16a085; color:white; border:none; border-radius:5px; cursor:pointer;">🖨️ Plan jetzt drucken</button>', unsafe_allow_html=True)
+    st.write("🖨️ **Drucken**")
+    # Der echte Druck-Button via JavaScript
+    if st.button("Druckdialog öffnen"):
+        components.html("<script>window.print();</script>", height=0)
+    st.caption("Tipp: In den Druckeinstellungen 'Kopf- und Fußzeilen' deaktivieren, um die URL zu entfernen.")
 
-# --- 4. PLAN-LAYOUT ---
-st.markdown('<div class="print-container">', unsafe_allow_html=True)
-
-# Kopfzeile
+# --- 5. PLAN-LAYOUT (WEISSES BLATT) ---
 st.markdown(f"""
-<div class="header-box">
+<div class="paper-sheet">
+    <div style="text-align: right; color: #7f8c8d; font-size: 0.9rem;">2 HANDS 4 PAWS | Ernährungsberatung</div>
     <h1>🐾 Ernährungsplan: {tier.get('name', 'Patient')}</h1>
-    <p>Erstellt von: 2 HANDS 4 PAWS | Datum: {date.today().strftime('%d.%m.%Y')}</p>
+    <hr style="border: 1px solid #16a085;">
+    
+    <div style="display: flex; justify-content: space-between;">
+        <div>
+            <h3>Patientendaten</h3>
+            <b>Tierart:</b> {tier.get('art', '-')}<br>
+            <b>Gewicht:</b> {tier.get('gewicht', '-')} kg<br>
+            <b>Phase:</b> {tier.get('phase', '-')}<br>
+            <b>Diagnosen:</b> {', '.join(tier.get('diagnosen', ['Keine']))}
+        </div>
+        <div style="text-align: right;">
+            <h3>Halterinformationen</h3>
+            <b>Halter:</b> {halter}<br>
+            <b>Kalorienbedarf:</b> {analyse.get('energie_bedarf', 0):.0f} kcal / Tag<br>
+            <b>Gültig ab:</b> {datum_von.strftime('%d.%m.%Y')}<br>
+            {"<b>Gültig bis:</b> " + datum_bis.strftime('%d.%m.%Y') if datum_bis else ""}
+        </div>
+    </div>
+
+    <h3>🥗 Tagesration</h3>
+    <table>
+        <thead>
+            <tr><th>Komponente</th><th>Menge</th><th>Einheit</th></tr>
+        </thead>
+        <tbody>
+            {''.join([f"<tr><td>{i['Name']}</td><td>{i['Menge']}</td><td>{i['Einheit']}</td></tr>" for i in ration])}
+        </tbody>
+    </table>
+
+    <h3>📊 Analyse & Sicherheit</h3>
+    <div style="background-color: #d4edda; padding: 10px; border-radius: 5px; border-left: 5px solid #28a745;">
+        ✅ <b>FEDIAF-Konformität:</b> Alle essentiellen Nährstoffe wurden geprüft und entsprechen den Richtlinien für eine bedarfsdeckende Fütterung.
+    </div>
+    
+    <div style="margin-top: 20px;">
+        <h4>📋 Fütterungshinweise</h4>
+        <p>{hinweise}</p>
+    </div>
+
+    <div style="margin-top: 20px;">
+        <h4>📝 Individuelle Notizen</h4>
+        <p>{notizen if notizen else "Keine weiteren Anmerkungen."}</p>
+    </div>
+
+    <div style="margin-top: 50px; border-top: 1px solid #eee; padding-top: 20px; font-size: 0.8rem; text-align: center; color: #95a5a6;">
+        Dieser Plan wurde professionell mit 2 HANDS 4 PAWS erstellt. Änderungen an der Ration sollten nur nach Rücksprache erfolgen.
+    </div>
 </div>
 """, unsafe_allow_html=True)
-
-# Gültigkeit
-validity_text = f"Gültig ab: {datum_von.strftime('%d.%m.%Y')}"
-if datum_bis:
-    validity_text += f" | Gültig bis: {datum_bis.strftime('%d.%m.%Y')}"
-st.markdown(f'<div class="validity-info">{validity_text}</div>', unsafe_allow_html=True)
-
-# Stammdaten
-col1, col2 = st.columns(2)
-with col1:
-    st.markdown('<div class="section-title">Patientendaten</div>', unsafe_allow_html=True)
-    st.write(f"**Tierart:** {tier.get('art', '-')}")
-    st.write(f"**Gewicht:** {tier.get('gewicht', 0)} kg")
-    st.write(f"**Phase:** {tier.get('phase', '-')}")
-    st.write(f"**Diagnosen:** {', '.join(tier.get('diagnosen', ['Keine']))}")
-
-with col2:
-    st.markdown('<div class="section-title">Halterinformationen</div>', unsafe_allow_html=True)
-    st.write(f"**Halter:** {halter_name}")
-    st.write(f"**Energiebedarf:** {analyse.get('energie_bedarf', 0):.0f} kcal / Tag")
-
-# Fütterungstabelle
-st.markdown('<div class="section-title">Zusammensetzung der Tagesration</div>', unsafe_allow_html=True)
-if ration:
-    table_html = "<table><thead><tr><th>Futterkomponente</th><th>Menge</th><th>Einheit</th></tr></thead><tbody>"
-    for item in ration:
-        table_html += f"<tr><td>{item['Name']}</td><td>{item['Menge']}</td><td>{item['Einheit']}</td></tr>"
-    table_html += "</tbody></table>"
-    st.markdown(table_html, unsafe_allow_html=True)
-
-# Analyse & Hinweise
-st.markdown('<div class="section-title">Nährstoff-Check & Sicherheit</div>', unsafe_allow_html=True)
-st.write("✅ **FEDIAF-Konformität:** Alle essentiellen Nährstoffe wurden geprüft und entsprechen den Richtlinien für eine bedarfsdeckende Fütterung.")
-
-st.markdown('<div class="section-title">Fütterungshinweise & Notizen</div>', unsafe_allow_html=True)
-st.write(f"**Hinweise:** {fütterungshinweise}")
-if zusatz_notizen:
-    st.write(f"**Zusätzliche Anmerkungen:** {zusatz_notizen}")
-
-st.markdown('</div>', unsafe_allow_html=True)
