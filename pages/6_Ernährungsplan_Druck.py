@@ -12,7 +12,7 @@ st.markdown("""
     /* Hintergrund der App */
     .main { background-color: #f0f2f6 !important; }
     
-    /* Das "weiße Blatt" Papier */
+    /* Das Blatt Papier */
     .paper-sheet {
         background-color: white !important;
         color: black !important;
@@ -20,20 +20,17 @@ st.markdown("""
         margin: 0 auto !important;
         max-width: 800px;
         min-height: 1000px;
-        box-shadow: 0 0 15px rgba(0,0,0,0.1);
+        box-shadow: 0 0 15px rgba(0,0,0,0.2);
         font-family: Arial, sans-serif;
     }
 
-    .header-line { border-bottom: 2px solid #16a085; margin-bottom: 20px; }
+    .header-line { border-bottom: 3px solid #16a085; margin-bottom: 20px; padding-bottom: 10px; }
     
-    /* Tabellen-Optik */
     .plan-table { width: 100%; border-collapse: collapse; margin-top: 15px; color: black !important; }
     .plan-table th { background-color: #f8f9fa !important; border-bottom: 2px solid #16a085 !important; padding: 10px; text-align: left; color: black !important; }
     .plan-table td { border-bottom: 1px solid #eee !important; padding: 10px; color: black !important; }
 
-    /* Druck-Steuerung */
     @media print {
-        @page { margin: 10mm; }
         header, footer, [data-testid="stSidebar"], .stButton, .no-print { display: none !important; }
         .main, .stApp { background-color: white !important; }
         .paper-sheet { box-shadow: none !important; padding: 0 !important; width: 100% !important; margin: 0 !important; }
@@ -54,44 +51,45 @@ analyse = d.get("analyse_ergebnis", {})
 # --- 4. SIDEBAR ---
 with st.sidebar:
     st.header("⚙️ Plan-Optionen")
-    halter = st.text_input("Name des Tierhalters", "Halter-Name")
+    halter = st.text_input("Tierhalter Name", "Halter-Name")
     d_von = st.date_input("Gültig ab", date.today())
     d_bis_an = st.checkbox("Gültig bis anzeigen?")
     d_bis = st.date_input("Gültig bis", date.today()) if d_bis_an else None
     
     st.divider()
-    f_hinweise = st.text_area("Fütterungshinweise", "Tagesration auf 2-3 Mahlzeiten aufteilen.")
+    f_hinweise = st.text_area("Fütterungshinweise", "Portionen auf 2-3 Mahlzeiten aufteilen.")
     zusatz = st.text_area("Zusätzliche Notizen", "")
 
     st.divider()
     if st.button("🖨️ Druckdialog öffnen"):
         components.html("<script>window.print();</script>", height=0)
 
-# --- 5. PLAN-GENERIERUNG (HTML) ---
-bis_html = f"<b>Gültig bis:</b> {d_bis.strftime('%d.%m.%Y')}<br>" if d_bis else ""
+# --- 5. PLAN-GENERIERUNG ---
+bis_text = f"<b>Gültig bis:</b> {d_bis.strftime('%d.%m.%Y')}<br>" if d_bis else ""
 
-html_content = f"""
+# Wir bauen das HTML Stück für Stück zusammen
+html_head = f"""
 <div class="paper-sheet">
     <div style="text-align: right; color: #16a085; font-weight: bold;">2 HANDS 4 PAWS | Ernährungsberatung</div>
     <div class="header-line">
-        <h1 style="color: #16a085; margin-bottom: 5px;">🐾 Ernährungsplan: {tier.get('name', 'Patient')}</h1>
-        <p style="margin-top: 0;">Erstellt am: {date.today().strftime('%d.%m.%Y')}</p>
+        <h1 style="color: #16a085; margin: 0;">🐾 Ernährungsplan: {tier.get('name', 'Patient')}</h1>
+        <p style="margin: 5px 0 0 0;">Erstellt am: {date.today().strftime('%d.%m.%Y')}</p>
     </div>
 
-    <div style="display: flex; justify-content: space-between;">
-        <div style="width: 45%;">
-            <h3 style="color: #16a085; border-bottom: 1px solid #eee;">Patientendaten</h3>
+    <div style="display: flex; justify-content: space-between; margin-bottom: 20px;">
+        <div style="width: 48%;">
+            <h3 style="color: #16a085; border-bottom: 1px solid #eee; margin-bottom: 10px;">Patientendaten</h3>
             <b>Tierart:</b> {tier.get('art', '-')}<br>
             <b>Gewicht:</b> {tier.get('gewicht', '-')} kg<br>
             <b>Phase:</b> {tier.get('phase', '-')}<br>
             <b>Diagnosen:</b> {", ".join(tier.get('diagnosen', ['Keine']))}
         </div>
-        <div style="width: 45%; text-align: right;">
-            <h3 style="color: #16a085; border-bottom: 1px solid #eee;">Halterinformationen</h3>
+        <div style="width: 48%; text-align: right;">
+            <h3 style="color: #16a085; border-bottom: 1px solid #eee; margin-bottom: 10px;">Halterinformationen</h3>
             <b>Halter:</b> {halter}<br>
             <b>Energiebedarf:</b> {analyse.get('energie_bedarf', 0):.0f} kcal / Tag<br>
             <b>Gültig ab:</b> {d_von.strftime('%d.%m.%Y')}<br>
-            {bis_html}
+            {bis_text}
         </div>
     </div>
 
@@ -103,28 +101,28 @@ html_content = f"""
         <tbody>
 """
 
+html_rows = ""
 for item in ration:
-    html_content += f"<tr><td>{item['Name']}</td><td>{item['Menge']}</td><td>{item['Einheit']}</td></tr>"
+    html_rows += f"<tr><td>{item['Name']}</td><td>{item['Menge']}</td><td>{item['Einheit']}</td></tr>"
 
-html_content += f"""
+html_foot = f"""
         </tbody>
     </table>
 
     <h3 style="color: #16a085; margin-top: 30px;">📊 Nährstoff-Check</h3>
-    <div style="padding: 10px; border: 1px solid #16a085; border-radius: 5px; background-color: #f9fffb;">
-        ✅ <b>FEDIAF-Konformität:</b> Die Ration wurde auf Basis der aktuellen wissenschaftlichen FEDIAF-Richtlinien geprüft und deckt den ermittelten Bedarf des Tieres ab.
+    <div style="padding: 10px; border: 1px solid #16a085; border-radius: 5px; background-color: #f9f9f9;">
+        ✅ <b>FEDIAF-Konformität:</b> Die Ration wurde auf Basis der aktuellen wissenschaftlichen Richtlinien geprüft und deckt den ermittelten Bedarf des Tieres ab.
     </div>
 
     <h3 style="color: #16a085; margin-top: 30px;">📝 Fütterungshinweise & Notizen</h3>
     <p><b>Allgemein:</b> {f_hinweise}</p>
     <p><b>Zusätzlich:</b> {zusatz}</p>
 
-    <div style="margin-top: 50px; border-top: 1px solid #eee; padding-top: 10px; font-size: 0.8em; color: #666; text-align: center;">
-        Dieser Plan wurde computergestützt erstellt und ist ohne Unterschrift gültig.<br>
-        2 HANDS 4 PAWS - Ihr Partner für Tiergesundheit
+    <div style="margin-top: 50px; border-top: 1px solid #eee; padding-top: 10px; font-size: 0.8em; text-align: center; color: #999;">
+        Dieser Plan wurde individuell erstellt. Bei Rückfragen wenden Sie sich bitte an 2 HANDS 4 PAWS.
     </div>
 </div>
 """
 
-# ENTSCHEIDENDER BEFEHL: HTML rendern statt Text anzuzeigen
-st.markdown(html_content, unsafe_allow_html=True)
+# ZUSAMMENFÜHREN UND ANZEIGEN (Das ist der wichtigste Teil!)
+st.markdown(html_head + html_rows + html_foot, unsafe_allow_html=True)
