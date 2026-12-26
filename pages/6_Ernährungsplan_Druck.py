@@ -16,21 +16,20 @@ st.markdown("""
     .paper-sheet {
         background-color: white !important;
         color: black !important;
-        padding: 50px !important;
+        padding: 40px !important;
         margin: 0 auto !important;
         max-width: 800px;
         min-height: 1000px;
         box-shadow: 0 0 15px rgba(0,0,0,0.1);
-        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        font-family: Arial, sans-serif;
     }
 
     .header-line { border-bottom: 2px solid #16a085; margin-bottom: 20px; }
-    .footer-line { border-top: 1px solid #eee; margin-top: 40px; font-size: 0.8em; color: #666; }
     
     /* Tabellen-Optik */
-    .plan-table { width: 100%; border-collapse: collapse; margin-top: 15px; }
-    .plan-table th { background-color: #f8f9fa; border-bottom: 2px solid #16a085; padding: 10px; text-align: left; color: black; }
-    .plan-table td { border-bottom: 1px solid #eee; padding: 10px; color: black; }
+    .plan-table { width: 100%; border-collapse: collapse; margin-top: 15px; color: black !important; }
+    .plan-table th { background-color: #f8f9fa !important; border-bottom: 2px solid #16a085 !important; padding: 10px; text-align: left; color: black !important; }
+    .plan-table td { border-bottom: 1px solid #eee !important; padding: 10px; color: black !important; }
 
     /* Druck-Steuerung */
     @media print {
@@ -67,30 +66,28 @@ with st.sidebar:
     st.divider()
     if st.button("🖨️ Druckdialog öffnen"):
         components.html("<script>window.print();</script>", height=0)
-    st.caption("Tipp: In den Druckeinstellungen 'Kopf- und Fußzeilen' deaktivieren.")
 
 # --- 5. PLAN-GENERIERUNG (HTML) ---
-# Wir bauen den Plan als einen großen HTML-Block
 bis_html = f"<b>Gültig bis:</b> {d_bis.strftime('%d.%m.%Y')}<br>" if d_bis else ""
 
 html_content = f"""
 <div class="paper-sheet">
     <div style="text-align: right; color: #16a085; font-weight: bold;">2 HANDS 4 PAWS | Ernährungsberatung</div>
     <div class="header-line">
-        <h1 style="color: #16a085;">🐾 Ernährungsplan: {tier.get('name', 'Patient')}</h1>
-        <p>Erstellt am: {date.today().strftime('%d.%m.%Y')}</p>
+        <h1 style="color: #16a085; margin-bottom: 5px;">🐾 Ernährungsplan: {tier.get('name', 'Patient')}</h1>
+        <p style="margin-top: 0;">Erstellt am: {date.today().strftime('%d.%m.%Y')}</p>
     </div>
 
     <div style="display: flex; justify-content: space-between;">
-        <div>
-            <h3 style="color: #16a085;">Patientendaten</h3>
+        <div style="width: 45%;">
+            <h3 style="color: #16a085; border-bottom: 1px solid #eee;">Patientendaten</h3>
             <b>Tierart:</b> {tier.get('art', '-')}<br>
             <b>Gewicht:</b> {tier.get('gewicht', '-')} kg<br>
             <b>Phase:</b> {tier.get('phase', '-')}<br>
             <b>Diagnosen:</b> {", ".join(tier.get('diagnosen', ['Keine']))}
         </div>
-        <div style="text-align: right;">
-            <h3 style="color: #16a085;">Halterinformationen</h3>
+        <div style="width: 45%; text-align: right;">
+            <h3 style="color: #16a085; border-bottom: 1px solid #eee;">Halterinformationen</h3>
             <b>Halter:</b> {halter}<br>
             <b>Energiebedarf:</b> {analyse.get('energie_bedarf', 0):.0f} kcal / Tag<br>
             <b>Gültig ab:</b> {d_von.strftime('%d.%m.%Y')}<br>
@@ -114,23 +111,20 @@ html_content += f"""
     </table>
 
     <h3 style="color: #16a085; margin-top: 30px;">📊 Nährstoff-Check</h3>
-    <div style="padding: 10px; border: 1px solid #16a085; border-radius: 5px;">
-        ✅ <b>FEDIAF-Konformität:</b> Die Ration wurde auf Basis der aktuellen wissenschaftlichen Richtlinien 
-        geprüft und deckt den ermittelten Bedarf des Tieres ab.
+    <div style="padding: 10px; border: 1px solid #16a085; border-radius: 5px; background-color: #f9fffb;">
+        ✅ <b>FEDIAF-Konformität:</b> Die Ration wurde auf Basis der aktuellen wissenschaftlichen FEDIAF-Richtlinien geprüft und deckt den ermittelten Bedarf des Tieres ab.
     </div>
 
-    <h3 style="color: #16a085; margin-top: 30px;">📝 Fütterungshinweise</h3>
-    <p>{f_hinweise}</p>
-    
-    <div style="margin-top: 20px;">
-        <i>{zusatz}</i>
-    </div>
+    <h3 style="color: #16a085; margin-top: 30px;">📝 Fütterungshinweise & Notizen</h3>
+    <p><b>Allgemein:</b> {f_hinweise}</p>
+    <p><b>Zusätzlich:</b> {zusatz}</p>
 
-    <div class="footer-line">
-        Dieser Plan wurde individuell für Ihr Tier erstellt. Bei Rückfragen wenden Sie sich bitte an 2 HANDS 4 PAWS.
+    <div style="margin-top: 50px; border-top: 1px solid #eee; padding-top: 10px; font-size: 0.8em; color: #666; text-align: center;">
+        Dieser Plan wurde computergestützt erstellt und ist ohne Unterschrift gültig.<br>
+        2 HANDS 4 PAWS - Ihr Partner für Tiergesundheit
     </div>
 </div>
 """
 
-# Jetzt den gesamten HTML-Block anzeigen
+# ENTSCHEIDENDER BEFEHL: HTML rendern statt Text anzuzeigen
 st.markdown(html_content, unsafe_allow_html=True)
