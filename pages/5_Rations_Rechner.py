@@ -41,7 +41,7 @@ DIAGNOSES = {
     "Adipositas": "Kalorienreduziert, hoher Faseranteil zur Sättigung."
 }
 
-LIFE_STAGES = ["Welpe / Wachstum", "Junghund", "Adult (Erhaltung)", "Senior", "Trächtig", "Laktierend", "Sport / Hohe Leistung"]
+LIFE_STAGES = ["Welpe / Wachstum", "Junghund", "Adult (Erhaltung)", "Senior", "Trächtigkeit", "Laktierend", "Sport / Hohe Leistung"]
 UNITS = ["g", "ml", "Stück", "Tablette", "Messlöffel", "Esslöffel", "Teelöffel"]
 
 # --- 3. SESSION STATE ---
@@ -54,7 +54,7 @@ if 'nut_settings' not in st.session_state:
     st.session_state.nut_settings = {n: {"min": defaults.get(n, (0.0, 0.0))[0], "max": defaults.get(n, (0.0, 0.0))[1], "active": (n in defaults)} for n in NUTRIENTS_ALL}
 
 # --- 4. UI ---
-st.title("⚖️ Klinische Rationsanalyse (Hund & Katze)")
+st.title("⚖️ Klinische Rationsanalyse & Datentransfer")
 
 if 'futter_archiv' not in st.session_state or st.session_state.futter_archiv.empty:
     st.warning("⚠️ Bitte laden Sie zuerst die Datenbank in Modul 4.")
@@ -65,7 +65,7 @@ tab_plan, tab_analyse, tab_ref = st.tabs(["🥣 Tier & Ration", "📊 Nährstoff
 akt_ration = []
 
 with tab_ref:
-    st.info("⚙️ Bedarfswerte pro kg Körpergewicht. Definieren Sie den Toleranzbereich (Min - Max).")
+    st.info("⚙️ Bedarfswerte pro kg Körpergewicht. Toleranzbereich (Min - Max).")
     for group, n_list in NUTRIENT_GROUPS.items():
         with st.expander(group):
             for n in n_list:
@@ -76,86 +76,91 @@ with tab_ref:
                 with c4: st.session_state.nut_settings[n]["active"] = st.checkbox("Aktiv", value=st.session_state.nut_settings[n]["active"], key=f"act_{n}")
 
 with tab_plan:
-    col_t, col_r = st.columns([1, 2])
-    
-    with col_t:
+    col_tier, col_ration = st.columns([1, 2])
+    with col_tier:
         st.subheader("👤 Tierprofil")
-        p_name = st.text_input("Tiername", "Jinny")
-        p_art = st.radio("Tierart", ["Hund", "Katze"], horizontal=True)
+        p_name = st.text_input("Name", "Jinny")
+        p_art = st.selectbox("Tierart", ["Hund", "Katze"])
+        p_gew = st.number_input("Gewicht (kg)", 0.1, 100.0, 11.2)
         p_sex = st.selectbox("Geschlecht", ["Weiblich", "Männlich"])
-        p_kastriert = st.checkbox("Kastriert")
-        p_gew = st.number_input("Gewicht (kg)", 0.1, 120.0, 15.0)
-        p_phase = st.selectbox("Lebensphase / Bedarfsgruppe", LIFE_STAGES)
-        p_krank = st.multiselect("Diagnosen / Erkrankungen", list(DIAGNOSES.keys()))
-        
+        p_kastriert = st.checkbox("Kastriert?")
+        p_age = st.selectbox("Lebensphase", LIFE_STAGES)
+        p_aktiv = st.slider("Aktivitätsfaktor", 0.5, 2.5, 1.0)
+        p_krank = st.multiselect("Diagnosen", list(DIAGNOSES.keys()))
         for d in p_krank:
             st.markdown(f'<div class="diagnosis-info"><b>{d}:</b> {DIAGNOSES[d]}</div>', unsafe_allow_html=True)
             
-    with col_r:
+    with col_ration:
         st.subheader("🥣 Ration zusammenstellen")
-        sel_items = st.multiselect("Zutaten wählen", st.session_state.futter_archiv["Name"].tolist())
-        
-        for name in sel_items:
+        sel_names = st.multiselect("Zutaten wählen", st.session_state.futter_archiv["Name"].tolist())
+        for name in sel_names:
             f_data = st.session_state.futter_archiv[st.session_state.futter_archiv["Name"] == name].iloc[0]
-            r1, r2 = st.columns([2, 1])
-            with r1: m = st.number_input(f"Menge für {name}", 0.0, 5000.0, 100.0, key=f"m_{name}")
-            with r2: u = st.selectbox(f"Einheit", UNITS, key=f"u_{name}")
-            akt_ration.append({"data": f_data, "Menge": m, "Einheit": u})
+            c1, c2 = st.columns([2, 1])
+            with c1: m = st.number_input(f"Menge für {name}", 0.0, 5000.0, 100.0, key=f"m_{name}")
+            with c2: u = st.selectbox(f"Einheit", UNITS, key=f"u_{name}")
+            akt_ration.append({"Name": name, "Menge": m, "Einheit": u, "data": f_data})
 
-# --- BERECHNUNG ---
+# --- BERECHNUNG & DATENPAKET FÜR MODUL 3 ---
 total_nut = {n: 0.0 for n in NUTRIENTS_ALL}
 total_kcal = 0.0
 is_alleinfutter = False
 
 for item in akt_ration:
-    # Umrechnung: Wir gehen davon aus, dass 100g/ml in der DB hinterlegt sind. 
-    # Sondereinheiten wie Stück/Tab müssen in der DB ebenfalls pro 100 Einheiten definiert sein oder hier skaliert werden.
-    menge = item["Menge"]
-    faktor = menge / 100.0
-    
-    if item["data"].get("Alleinfutter?", False):
-        is_alleinfutter = True
+    # Umrechnung: Wir gehen davon aus, dass 100g/ml die Basis in der DB sind. 
+    # Bei Stück/Tablette etc. muss die DB entsprechend gepflegt sein.
+    faktor = item["Menge"] / 100.0 if item["Einheit"] in ["g", "ml"] else item["Menge"]
     
     total_kcal += (pd.to_numeric(item["data"].get("Energie (kcal)", 0), errors='coerce') or 0) * faktor
+    if item["data"].get("Alleinfutter?", False): is_alleinfutter = True
+    
     for n in NUTRIENTS_ALL:
         val = pd.to_numeric(item["data"].get(n, 0), errors='coerce') or 0
         total_nut[n] += val * faktor
 
+# Energiebedarf berechnen (einfache Formel als Basis)
+base_kcal = 95 * (p_gew**0.75) if p_art == "Hund" else 60 * (p_gew**0.67)
+target_kcal = base_kcal * p_aktiv
+
+# DATENPAKET FÜR MODUL 3 SPEICHERN
+st.session_state.aktuelle_ration = {
+    "tier_info": {
+        "name": p_name, "art": p_art, "gewicht": p_gew, "phase": p_age, 
+        "diagnosen": p_krank, "sex": p_sex, "kastriert": p_kastriert
+    },
+    "komponenten": [{"Name": i["Name"], "Menge": i["Menge"], "Einheit": i["Einheit"]} for i in akt_ration],
+    "analyse_ergebnis": {
+        "energie_bedarf": target_kcal, "energie_ist": total_kcal,
+        "nährstoffe": total_nut, "is_alleinfutter": is_alleinfutter
+    }
+}
+
+# --- ANZEIGE TAB 2 (NÄHRSTOFF-CHECK) ---
 with tab_analyse:
     if is_alleinfutter:
-        st.markdown('<div class="alleinfutter-banner">✅ Diese Ration enthält ein als bedarfsdeckend markiertes Alleinfutter.</div>', unsafe_allow_html=True)
-
+        st.markdown('<div class="alleinfutter-banner">✅ Diese Ration enthält ein bedarfsgerechtes Alleinfuttermittel.</div>', unsafe_allow_html=True)
+    
     # Energie-Check
-    target_kcal = 1.0 # Platzhalter für individuelle Energieberechnung (z.B. nach NRC)
-    # Vereinfacht: 0.4 MJ * kg^0.75
-    target_kcal = 95 * (p_gew**0.75)
-    e_status = "optimal" if 0.9 <= (total_kcal/target_kcal) <= 1.1 else ("mangel" if (total_kcal/target_kcal) < 0.9 else "ueberschuss")
-    
-    st.markdown(f'<div class="card {e_status}">Energie: {total_kcal:.1f} / Ziel ca. {target_kcal:.1f} kcal</div>', unsafe_allow_html=True)
-    
-    # Calcium-Phosphor Verhältnis
-    if total_nut["Phosphor (mg)"] > 0:
-        ca_p = total_nut["Calcium (mg)"] / total_nut["Phosphor (mg)"]
-        cp_status = "optimal" if 1.1 <= ca_p <= 1.5 else "ueberschuss"
-        st.markdown(f'<div class="card {cp_status}">Ca:P Verhältnis: {ca_p:.2f} (Ziel: 1.1 - 1.4)</div>', unsafe_allow_html=True)
+    e_ratio = (total_kcal / target_kcal) if target_kcal > 0 else 0
+    e_color = "optimal" if 0.95 <= e_ratio <= 1.05 else ("mangel" if e_ratio < 0.95 else "ueberschuss")
+    st.markdown(f'<div class="card {e_color}">⚡ Energie: {total_kcal:.1f} / {target_kcal:.1f} kcal (Status: {e_ratio:.0%})</div>', unsafe_allow_html=True)
 
     for group, n_list in NUTRIENT_GROUPS.items():
         st.markdown(f'<div class="group-header">{group}</div>', unsafe_allow_html=True)
         cols = st.columns(3)
-        for i, n in enumerate(n_list):
+        for idx, n in enumerate(n_list):
             if st.session_state.nut_settings[n]["active"]:
-                target_min = st.session_state.nut_settings[n]["min"] * p_gew
-                target_max = st.session_state.nut_settings[n]["max"] * p_gew
-                val = total_nut[n]
+                ist = total_nut[n]
+                s_min = st.session_state.nut_settings[n]["min"] * p_gew
+                s_max = st.session_state.nut_settings[n]["max"] * p_gew
                 
                 status = "optimal"
-                if val < target_min: status = "mangel"
-                elif val > target_max and target_max > 0: status = "ueberschuss"
+                if ist < s_min: status = "mangel"
+                elif s_max > 0 and ist > s_max: status = "ueberschuss"
                 
-                with cols[i % 3]:
+                with cols[idx % 3]:
                     st.markdown(f"""
                     <div class="card {status}">
                         {n}<br>
-                        <span style="font-size: 0.8rem;">Ist: {val:.2f} | Ziel: {target_min:.1f}-{target_max:.1f}</span>
+                        <small>{ist:.2f} (Ziel: {s_min:.1f}-{s_max:.1f})</small>
                     </div>
                     """, unsafe_allow_html=True)
