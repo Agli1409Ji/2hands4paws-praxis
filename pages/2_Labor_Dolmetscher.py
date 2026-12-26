@@ -7,14 +7,21 @@ st.set_page_config(page_title="2 HANDS 4 PAWS - Labor Dolmetscher", layout="wide
 
 st.markdown("""
 <style>
-    .report-box { padding: 20px; border-radius: 10px; border: 1px solid #ddd; background-color: #f9f9f9; color: black; margin-bottom: 20px; }
+    /* Bericht-Design */
+    .report-box { padding: 20px; border-radius: 10px; border: 1px solid #ddd; background-color: #ffffff; color: black; margin-bottom: 20px; }
     .status-up { color: #e74c3c; font-weight: bold; }
     .status-down { color: #3498db; font-weight: bold; }
     .status-ok { color: #2ecc71; }
     .lab-row { margin-bottom: 15px; padding: 10px; border-bottom: 1px solid #eee; }
+    
+    /* Druck-Optimierung für mehrere Seiten */
     @media print {
         [data-testid="stSidebar"], .stTabs [role="tablist"], .no-print { display: none !important; }
-        .main { padding: 0 !important; }
+        .main { padding: 0 !important; background-color: white !important; }
+        .report-box { border: none; padding: 0; }
+        html, body { height: auto !important; overflow: visible !important; }
+        /* Verhindert das Abschneiden von Inhalten am Seitenende */
+        div, table, p { page-break-inside: avoid; }
     }
 </style>
 """, unsafe_allow_html=True)
@@ -22,177 +29,169 @@ st.markdown("""
 # --- 2. DATENSTRUKTUR LABORATORIUM ---
 LAB_DATA = {
     "Großes Blutbild": {
-        "Erythrozyten": {"unit": "T/l", "ref": [5.5, 8.5], "info": "Rote Blutkörperchen.", "natur": "Eisen, Vit B12."},
-        "Hämoglobin": {"unit": "g/dl", "ref": [12, 18], "info": "Blutfarbstoff.", "natur": "Sauerstoffversorgung."},
-        "Hämatokrit": {"unit": "l/l", "ref": [0.37, 0.55], "info": "Zellanteil im Blut.", "natur": "Flüssigkeitshaushalt."},
-        "MCV": {"unit": "fl", "ref": [60, 77], "info": "Zellvolumen.", "natur": "Vit B Status prüfen."},
+        "Erythrozyten": {"unit": "T/l", "ref": [5.5, 8.5], "info": "Rote Blutkörperchen.", "natur": "Eisen (Blutwurz), Vit B12."},
+        "Hämoglobin": {"unit": "g/dl", "ref": [12, 18], "info": "Blutfarbstoff.", "natur": "Sauerstoffversorgung prüfen."},
+        "Hämatokrit": {"unit": "l/l", "ref": [0.37, 0.55], "info": "Zellanteil im Blut.", "natur": "Flüssigkeitshaushalt prüfen."},
+        "MCV": {"unit": "fl", "ref": [60, 77], "info": "Zellvolumen.", "natur": "Vit B Status optimieren."},
         "MCHC": {"unit": "g/dl", "ref": [32, 36], "info": "Hb-Sättigung.", "natur": "Eisenmangel ausschließen."},
-        "Leukozyten": {"unit": "G/l", "ref": [6, 12], "info": "Weiße Blutkörperchen.", "natur": "Immunsystem stärken."},
-        "Thrombozyten": {"unit": "G/l", "ref": [150, 500], "info": "Blutplättchen.", "natur": "Gerinnungsfaktoren."},
-        "Retikulozyten": {"unit": "/1000 Erys", "ref": [0, 60], "info": "Junge Erys.", "natur": "Regenerationsfähigkeit."}
-    },
-    "Differentialblutbild": {
-        "Neutrophile abs.": {"unit": "G/l", "ref": [3.0, 9.0], "info": "Akute Infektion.", "natur": "Propolis, Katzenkralle."},
-        "Lymphozyten abs.": {"unit": "G/l", "ref": [1.0, 3.6], "info": "Chron. Infekt/Stress.", "natur": "Echinacea."},
-        "Monozyten abs.": {"unit": "G/l", "ref": [0.04, 0.5], "info": "Gewebereaktion.", "natur": "Entzündungshemmung."},
-        "Eosinophile abs.": {"unit": "G/l", "ref": [0.1, 0.6], "info": "Allergie/Parasiten.", "natur": "Darmkur, Schwarzkümmelöl."}
+        "Leukozyten": {"unit": "G/l", "ref": [6, 12], "info": "Weiße Blutkörperchen.", "natur": "Echinacea, Propolis."},
+        "Thrombozyten": {"unit": "G/l", "ref": [150, 500], "info": "Blutplättchen.", "natur": "Gerinnung unterstützen."},
+        "Retikulozyten": {"unit": "/1000 Erys", "ref": [0, 60], "info": "Junge Erys.", "natur": "Regenerationsfähigkeit prüfen."}
     },
     "Nierenprofil": {
-        "Harnstoff": {"unit": "mg/dL", "ref": [10, 30], "info": "Eiweißabbau.", "natur": "Solidago, Lespedeza."},
+        "Harnstoff": {"unit": "mg/dL", "ref": [10, 30], "info": "Eiweißabbau.", "natur": "Lespedeza sieboldii, Solidago."},
         "Kreatinin": {"unit": "mg/dL", "ref": [0.5, 1.5], "info": "Nierenfilter.", "natur": "Brennnesselsamen."},
-        "SDMA": {"unit": "µg/dL", "ref": [0, 14], "info": "Frühmarker Niere.", "natur": "Phosphatarme Diät."},
+        "SDMA": {"unit": "µg/dL", "ref": [0, 14], "info": "Frühmarker Niere.", "natur": "Phosphatarme Diät, Omega-3."},
         "Phosphat": {"unit": "mmol/l", "ref": [0.7, 1.6], "info": "Nierenausscheidung.", "natur": "Phosphatbinder."},
-        "Gesamtprotein": {"unit": "g/dL", "ref": [5.4, 7.5], "info": "Eiweißhaushalt.", "natur": "Leber/Darm prüfen."},
         "Albumin": {"unit": "g/dL", "ref": [2.5, 4.0], "info": "Hauptprotein.", "natur": "Aminosäuren optimieren."}
     },
-    "Leber, Pankreas & Muskel": {
+    "Leber & Pankreas": {
         "ALT (GPT)": {"unit": "U/L", "ref": [5, 100], "info": "Leberenzym.", "natur": "Mariendistel, Artischocke."},
-        "ALKP (AP)": {"unit": "U/L", "ref": [10, 150], "info": "Galle/Knochen.", "natur": "Löwenzahn."},
-        "GLDH": {"unit": "U/L", "ref": [0, 10], "info": "Leberzelle.", "natur": "Leberkur."},
-        "Bilirubin": {"unit": "mg/dL", "ref": [0, 0.3], "info": "Gallefarbstoff.", "natur": "Gallefluss anregen."},
-        "Spec fPL / cPL": {"unit": "µg/L", "ref": [0, 200], "info": "Pankreaslipase.", "natur": "Fettarme Diät, B12."},
-        "TLI": {"unit": "µg/L", "ref": [5, 35], "info": "EPI-Check.", "natur": "Enzymsubstitution."},
-        "CK (Creatinkinase)": {"unit": "U/L", "ref": [0, 200], "info": "Muskelwert.", "natur": "Magnesium, Vitamin E."},
-        "AST (GOT)": {"unit": "U/L", "ref": [0, 60], "info": "Leber & Muskel.", "natur": "Regeneration fördern."}
+        "ALKP (AP)": {"unit": "U/L", "ref": [10, 150], "info": "Galle/Knochen.", "natur": "Löwenzahnwurzel."},
+        "GLDH": {"unit": "U/L", "ref": [0, 10], "info": "Leberzelle.", "natur": "Leberkur mit B-Vitaminen."},
+        "Spec fPL / cPL": {"unit": "µg/L", "ref": [0, 200], "info": "Bauchspeicheldrüse.", "natur": "Fettarm, Pankreasenzyme."},
+        "TLI": {"unit": "µg/L", "ref": [5, 35], "info": "EPI-Marker.", "natur": "Vitamin B12 Substitution."},
+        "Bilirubin": {"unit": "mg/dL", "ref": [0, 0.3], "info": "Gallenfarbstoff.", "natur": "Schafgarbe."}
     },
-    "Stoffwechsel & Entzündung": {
-        "Glukose": {"unit": "mg/dL", "ref": [70, 120], "info": "Blutzucker.", "natur": "Zimtextrakt, Chrom."},
-        "Fruktosamin": {"unit": "µmol/L", "ref": [200, 340], "info": "Langzeitzucker.", "natur": "Diätanpassung."},
-        "Cholesterin": {"unit": "mg/dL", "ref": [100, 300], "info": "Blutfett.", "natur": "Omega-3, Lecithin."},
-        "CRP (Hund)": {"unit": "mg/L", "ref": [0, 10], "info": "Entzündung Hund.", "natur": "Hagebutte, Weihrauch."},
-        "SAA (Katze/Pferd)": {"unit": "µg/mL", "ref": [0, 5], "info": "Entzündung.", "natur": "Katzenkralle."},
-        "proBNP": {"unit": "pmol/l", "ref": [0, 900], "info": "Herzmuskeldehnung.", "natur": "Weißdorn, Taurin, L-Carnitin."}
-    },
-    "Hormone & Vitamine": {
-        "T4 (Gesamt)": {"unit": "µg/dL", "ref": [1.5, 4.0], "info": "Schilddrüse.", "natur": "Seealgenmehl (Jod)."},
-        "TSH": {"unit": "ng/ml", "ref": [0, 0.5], "info": "Hypophysensteuerung.", "natur": "Schilddrüsenkur."},
-        "Cortisol": {"unit": "µg/dL", "ref": [1, 5], "info": "Nebenniere.", "natur": "Ashwagandha, Stressabbau."},
-        "Vitamin B12": {"unit": "pg/ml", "ref": [300, 800], "info": "Darm/Pankreas.", "natur": "Substitution B12."},
-        "Folsäure": {"unit": "ng/ml", "ref": [5, 15], "info": "Dünndarm.", "natur": "Darmsanierung."}
-    },
-    "Elektrolyte": {
-        "Natrium": {"unit": "mmol/l", "ref": [140, 155], "info": "Salzhaushalt.", "natur": "Wasserhaushalt prüfen."},
-        "Kalium": {"unit": "mmol/l", "ref": [3.5, 5.1], "info": "Herzerregung.", "natur": "Bananenpulver, Kräuter."},
-        "Kalzium": {"unit": "mmol/l", "ref": [2.3, 3.0], "info": "Knochen/Nerven.", "natur": "Eierschalenpulver."},
-        "Magnesium": {"unit": "mmol/l", "ref": [0.7, 1.1], "info": "Muskelentspannung.", "natur": "Magnesiumcitrat."}
+    "Hormone & Spezialwerte": {
+        "T4 (Gesamt)": {"unit": "µg/dL", "ref": [1.5, 4.0], "info": "Schilddrüse.", "natur": "Seealgenmehl (nur bei Mangel)."},
+        "TSH": {"unit": "ng/mL", "ref": [0, 0.5], "info": "Hypophysensteuerung.", "natur": "Schilddrüsenunterstützung."},
+        "proBNP": {"unit": "pmol/L", "ref": [0, 900], "info": "Herzmuskeldehnung.", "natur": "Weißdorn (Crataegus), Taurin."},
+        "Vitamin B12": {"unit": "pg/mL", "ref": [300, 800], "info": "Darmschleimhaut.", "natur": "B12-Kur, Darmaufbau."},
+        "Folsäure": {"unit": "ng/mL", "ref": [4, 15], "info": "Darmflora/Dünndarm.", "natur": "Präbiotika, Dysbiose-Check."},
+        "Cortisol": {"unit": "µg/dL", "ref": [1, 4], "info": "Stresshormon.", "natur": "Ashwagandha, Entspannung."}
     }
 }
 
-ALLERGENE = {
-    "Futtermittel": ["Rind", "Huhn", "Lamm", "Schwein", "Pferd", "Fisch (Mix)", "Weizen", "Mais", "Reis", "Soya", "Milchprodukte", "Ei"],
-    "Milben & Pilze": ["Hausstaubmilben", "Vorratsmilben", "Schimmelpilz-Mix", "Malassezien"],
-    "Pollen & Gräser": ["Birke", "Hasel", "Erle", "Gräser-Mix", "Roggen", "Beifuß", "Wegerich"],
-    "Insekten": ["Flohspeichel", "Biene", "Wespe", "Stechmücke", "Gnitzen/Kriebelmücke"]
+# --- 3. ALLERGIE-GRUPPEN ---
+ALLERGY_GROUPS = {
+    "Gruppe: Futtermittel": ["Rind", "Huhn", "Lamm", "Schwein", "Ente", "Pute", "Lachs", "Weißfisch", "Weizen", "Mais", "Soya", "Reis", "Kartoffel", "Ei"],
+    "Gruppe: Milben & Pilze": ["Hausstaubmilben", "Vorratsmilben", "Acarus siro", "Tyrophagus", "Malassezien", "Aspergillus"],
+    "Gruppe: Pollen & Gräser": ["Birke", "Hasel", "Erle", "Beifuß", "Wegerich", "Gräser-Mix", "Roggen"],
+    "Gruppe: Insekten": ["Flohspeichel", "Biene", "Wespe", "Stechmücke (Culex)"]
 }
 
-# --- 3. SESSION STATE ---
-if 'lab_results' not in st.session_state: st.session_state.lab_results = {}
-if 'allergie_results' not in st.session_state: st.session_state.allergie_results = {}
+# --- 4. APP-LAYOUT ---
+st.title("🩺 Klinischer Labor-Dolmetscher & Befundanalyse")
 
-# --- 4. TABS ---
-tab1, tab2, tab3 = st.tabs(["🧪 Laborwerte eingeben", "🛡️ Allergiescan", "📑 Besitzer-Auswertung (Druck)"])
+t1, t2, t3 = st.tabs(["🧪 Laborwerte eingeben", "🛡️ Allergiescan", "📑 Besitzer-Auswertung (Druck)"])
 
 # --- TAB 1: LABORWERTE ---
-with tab1:
-    st.header("🐾 Tier- & Besitzerprofil")
+with t1:
+    st.header("📋 Patientendaten")
     c1, c2, c3 = st.columns(3)
-    t_name = c1.text_input("Name des Tieres", "Bello")
-    t_besitzer = c2.text_input("Name des Besitzers", "Halter-Name")
-    t_art = c3.selectbox("Tierart", ["Hund", "Katze", "Kaninchen", "Meerschweinchen", "Pferd"])
+    p_besitzer = c1.text_input("Name des Besitzers", "")
+    p_name = c2.text_input("Name des Tieres", "Bello")
+    p_art = c3.selectbox("Tierart", ["Hund", "Katze", "Pferd", "Kaninchen", "Meerschweinchen"])
     
     c4, c5, c6 = st.columns(3)
-    t_alter = c4.text_input("Alter (Jahre/Monate)", "5 Jahre")
-    t_sex = c5.selectbox("Geschlecht", ["Männlich", "Weiblich"])
-    t_status = c6.selectbox("Status", ["Intakt", "Kastriert"])
-
+    p_alter = c4.text_input("Alter (z.B. 5 Jahre)", "")
+    p_geschlecht = c5.selectbox("Geschlecht", ["Männlich", "Weiblich"])
+    p_status = c6.selectbox("Status", ["Intakt", "Kastriert"])
+    
     st.divider()
     
-    for kat, werte in LAB_DATA.items():
-        with st.expander(f"🔹 {kat}", expanded=False):
-            for w_name, w_meta in werte.items():
-                # Saubere Zeilenstruktur für bessere Lesbarkeit
-                cols = st.columns([0.5, 2, 1, 1, 1])
-                
-                aktiv = cols[0].checkbox("", key=f"check_{w_name}")
-                cols[1].markdown(f"**{w_name}**")
-                
-                if aktiv:
-                    val = cols[2].number_input("Wert", value=0.0, step=0.1, key=f"val_{w_name}", format="%.2f")
-                    ref_min = cols[3].number_input("Ref Min", value=float(w_meta['ref'][0]), key=f"min_{w_name}")
-                    ref_max = cols[4].number_input("Ref Max", value=float(w_meta['ref'][1]), key=f"max_{w_name}")
-                    st.session_state.lab_results[w_name] = {
-                        "wert": val, "min": ref_min, "max": ref_max, "unit": w_meta['unit'],
-                        "info": w_meta['info'], "natur": w_meta['natur'], "kat": kat
+    active_lab_results = {}
+    
+    for group, params in LAB_DATA.items():
+        with st.expander(f"🔹 {group}", expanded=False):
+            for p_name_lab, p_info in params.items():
+                col_check, col_val, col_min, col_max = st.columns([0.5, 2, 1, 1])
+                is_active = col_check.checkbox("", key=f"check_{p_name_lab}")
+                if is_active:
+                    val = col_val.number_input(f"{p_name_lab} ({p_info['unit']})", value=0.0, step=0.1, key=f"val_{p_name_lab}")
+                    ref_min = col_min.number_input("Ref Min", value=float(p_info['ref'][0]), key=f"min_{p_name_lab}")
+                    ref_max = col_max.number_input("Ref Max", value=float(p_info['ref'][1]), key=f"max_{p_name_lab}")
+                    active_lab_results[p_name_lab] = {
+                        "val": val, "min": ref_min, "max": ref_max, 
+                        "info": p_info['info'], "natur": p_info['natur'], "group": group
                     }
-                else:
-                    st.session_state.lab_results.pop(w_name, None)
+
+    st.divider()
+    anmerkung_lab = st.text_area("🖋️ Eigene fachliche Anmerkungen zu den klinischen Parametern", 
+                                 placeholder="Hier können Sie zusätzliche Tipps oder Beobachtungen notieren...")
 
 # --- TAB 2: ALLERGIESCAN ---
-with tab2:
+with t2:
     st.header("🛡️ Allergiescan & Unverträglichkeiten")
-    for gruppe, liste in ALLERGENE.items():
-        st.subheader(f"Gruppe: {gruppe}")
+    active_allergies = {}
+    
+    for group, allergens in ALLERGY_GROUPS.items():
+        st.subheader(group)
         cols = st.columns(2)
-        for i, allergen in enumerate(liste):
-            col = cols[i % 2]
-            with col:
-                c_inner = st.columns([1, 3])
-                a_aktiv = c_inner[0].checkbox("", key=f"alg_{allergen}")
-                c_inner[1].write(allergen)
-                if a_aktiv:
-                    grad = st.select_slider(f"Ergebnis für {allergen}", options=["Gering (1)", "Mittelgradig (2)", "Hochgradig (3/4)"], key=f"grad_{allergen}")
-                    st.session_state.allergie_results[allergen] = grad
-                else:
-                    st.session_state.allergie_results.pop(allergen, None)
-        st.divider()
+        for i, alg in enumerate(allergens):
+            col_idx = i % 2
+            with cols[col_idx]:
+                c_alg, c_res = st.columns([1, 1])
+                is_alg = c_alg.checkbox(alg, key=f"alg_{alg}")
+                if is_alg:
+                    res = c_res.selectbox("Ergebnis", ["Gering (1)", "Mittelgradig (2)", "Hochgradig (3/4)"], key=f"res_{alg}")
+                    active_allergies[alg] = {"res": res, "group": group}
+    
+    st.divider()
+    anmerkung_alg = st.text_area("🖋️ Eigene fachliche Anmerkungen zur Allergologie", 
+                                 placeholder="Notieren Sie hier spezifische Karenz-Empfehlungen oder naturheilkundliche Ansätze...")
 
 # --- TAB 3: AUSWERTUNG ---
-with tab3:
-    st.markdown('<div class="no-print">🖨️ Nutzen Sie <b>Strg + P</b> zum Speichern oder Drucken.</div>', unsafe_allow_html=True)
+with t3:
+    st.markdown("### 📑 Erstellter Befundbericht")
+    st.info("💡 Nutzen Sie **Strg + P** zum Drucken oder Speichern als PDF.")
     
+    # Der eigentliche Bericht-Container
     st.markdown(f"""
     <div class="report-box">
-        <h1 style='text-align: center; color: #16a085;'>Befundbericht: {t_name}</h1>
-        <p style='text-align: center;'>Datum der Untersuchung: {date.today().strftime('%d.%m.%Y')}</p>
+        <center><h2>Befundbericht: {p_name}</h2></center>
         <hr>
-        <h3>👤 Patienten- & Halterprofil</h3>
-        <b>Besitzer:</b> {t_besitzer}<br>
-        <b>Tier:</b> {t_name} ({t_art}) | <b>Alter:</b> {t_alter}<br>
-        <b>Geschlecht:</b> {t_sex} ({t_status})
-    </div>
+        <p><b>Besitzer:</b> {p_besitzer} | <b>Tierart:</b> {p_art} | <b>Alter:</b> {p_alter}<br>
+        <b>Geschlecht:</b> {p_geschlecht} | <b>Status:</b> {p_status} | <b>Datum:</b> {date.today().strftime('%d.%m.%Y')}</p>
     """, unsafe_allow_html=True)
-
-    # Laborauswertung
-    if st.session_state.lab_results:
-        st.subheader("1. Klinische Parameter & Analyse")
-        for name, d in st.session_state.lab_results.items():
-            status_css = "status-ok"
-            hinweis = "Im Referenzbereich."
-            
-            if d['wert'] > d['max']:
-                status_css = "status-up"
-                hinweis = f"Erhöht. {d['info']}"
-            elif d['wert'] < d['min']:
-                status_css = "status-down"
-                hinweis = f"Erniedrigt. {d['info']}"
+    
+    # 1. KLINISCHE PARAMETER
+    if active_lab_results:
+        st.markdown("### 1. Klinische Parameter & Analyse")
+        for p, data in active_lab_results.items():
+            status_class = "status-ok"
+            status_text = "Normal"
+            if data['val'] > data['max']:
+                status_class = "status-up"
+                status_text = "Erhöht ↑"
+            elif data['val'] < data['min']:
+                status_class = "status-down"
+                status_text = "Niedrig ↓"
             
             st.markdown(f"""
-            <div style="margin-left: 20px; border-left: 3px solid #16a085; padding-left: 10px; margin-bottom: 10px;">
-                <span style="font-size: 1.1em;"><b>{name}</b>: {d['wert']} {d['unit']} </span> 
-                <small>(Ref: {d['min']} - {d['max']})</small> <br>
-                <span class="{status_css}">{hinweis}</span><br>
-                <i>🌱 Naturheilkundlicher Ansatz: {d['natur']}</i>
+            <div class="lab-row">
+                <b>{p}:</b> {data['val']} {LAB_DATA[data['group']][p]['unit']} 
+                (Ref: {data['min']} - {data['max']}) → <span class="{status_class}">{status_text}</span><br>
+                <small><i>Bedeutung:</i> {data['info']}</small><br>
+                <span style="color: #16a085;">🌿 <b>Naturheilkundlicher Ansatz:</b> {data['natur']}</span>
             </div>
             """, unsafe_allow_html=True)
-
-    # Allergieauswertung
-    if st.session_state.allergie_results:
-        st.subheader("2. Allergologischer Befund")
-        st.write("Folgende Allergene zeigten eine Reaktion:")
-        for alg, grad in st.session_state.allergie_results.items():
-            st.warning(f"⚠️ **{alg}**: Reaktionsgrad {grad}")
         
-        st.info("💡 **Empfehlung:** Kontakt mit den oben genannten Stoffen minimieren. Bei Futtermittelallergien ist eine strikte Eliminationsdiät über 8-12 Wochen ratsam.")
+        if anmerkung_lab:
+            st.markdown(f"**Zusätzliche Anmerkungen:**\n\n{anmerkung_lab}")
 
-    st.divider()
-    st.caption("Dieser Bericht dient der Information des Halters und ersetzt keine tiermedizinische Diagnose. Die naturheilkundlichen Vorschläge sind als begleitende Unterstützung zu verstehen.")
+    # 2. ALLERGIESCAN
+    if active_allergies:
+        st.markdown("<br>### 2. Allergiescan & Unverträglichkeiten", unsafe_allow_html=True)
+        for alg, data in active_allergies.items():
+            st.markdown(f"✅ **{alg}**: {data['res']} ({data['group']})")
+        
+        st.markdown("""
+        <div style="background-color: #e8f6f3; padding: 15px; border-radius: 5px; margin-top: 10px;">
+            <b style="color: #16a085;">🌿 Naturheilkundliche Strategie bei Allergien:</b><br>
+            - <b>Darm-Sanierung:</b> Da 80% des Immunsystems im Darm sitzen (Symbioselenkung).<br>
+            - <b>Entzündungshemmung:</b> Einsatz von Omega-3-Fettsäuren und Schwarzkümmelöl (nicht bei Katzen!).<br>
+            - <b>Desensibilisierung:</b> Unterstützung durch Homöopathie oder Phytotherapie (z.B. Brennnesselextrakt als natürliches Antihistaminikum).<br>
+            - <b>Hautbarriere:</b> Lokale Pflege mit Nachtkerzenöl oder Silber-Spray bei Juckreiz.
+        </div>
+        """, unsafe_allow_html=True)
+        
+        if anmerkung_alg:
+            st.markdown(f"**Anmerkungen zur Allergologie:**\n\n{anmerkung_alg}")
+
+    if not active_lab_results and not active_allergies:
+        st.warning("Keine Daten für den Bericht ausgewählt.")
+
+    st.markdown("</div>", unsafe_allow_html=True)
+    st.caption("Dieser Bericht dient der Information und ersetzt im Akutfall nicht den Tierarztbesuch.")
