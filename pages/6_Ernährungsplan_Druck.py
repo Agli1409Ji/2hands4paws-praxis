@@ -1,30 +1,36 @@
 import streamlit as st
 import pandas as pd
 from datetime import date
-import streamlit.components.v1 as components
 
-# --- 1. KONFIGURATION ---
+# --- 1. KONFIGURATION & DRUCK-STYLING ---
 st.set_page_config(page_title="2 HANDS 4 PAWS - Ernährungsplan", layout="wide")
 
-# --- 2. DRUCK-STYLING ---
 st.markdown("""
 <style>
     /* Hintergrund weiß für den Druck-Kontrast */
     .main { background-color: white !important; color: black !important; }
     h1, h2, h3 { color: #16a085 !important; }
+    .stMarkdown { color: black !important; }
     
-    /* Blendet UI-Elemente beim Drucken aus */
+    /* Blendet Sidebar beim Drucken aus */
     @media print {
-        header, footer, [data-testid="stSidebar"], .stButton, .no-print { 
+        header, footer, [data-testid="stSidebar"], .print-hint { 
             display: none !important; 
         }
         .main { padding: 0 !important; }
         @page { margin: 15mm; }
     }
+    
+    /* Styling für die Rationsliste */
+    .rations-liste {
+        font-size: 1.1rem;
+        line-height: 1.6;
+        margin-left: 20px;
+    }
 </style>
 """, unsafe_allow_html=True)
 
-# --- 3. DATENPRÜFUNG ---
+# --- 2. DATENPRÜFUNG ---
 if 'aktuelle_ration' not in st.session_state:
     st.warning("⚠️ Bitte erstellen Sie zuerst eine Ration im Rations-Rechner.")
     st.stop()
@@ -34,7 +40,7 @@ tier = d.get("tier_info", {})
 ration = d.get("komponenten", [])
 analyse = d.get("analyse_ergebnis", {})
 
-# --- 4. SIDEBAR ---
+# --- 3. SIDEBAR ---
 with st.sidebar:
     st.header("⚙️ Plan-Optionen")
     halter = st.text_input("Name des Tierhalters", "Halter-Name")
@@ -47,20 +53,26 @@ with st.sidebar:
     zusatz = st.text_area("Zusätzliche Notizen", "")
     
     st.divider()
-    st.subheader("🖨️ Drucken")
-    if st.button("Druckdialog öffnen"):
-        # Dieser JavaScript-Aufruf öffnet den Browser-Druckdialog
-        components.html("<script>window.print();</script>", height=0)
+    st.markdown("### 🖨️ Drucken & Speichern")
+    st.info("Nutzen Sie die Tastenkombination:\n\n**Strg + P** (Windows)\n\n**Cmd + P** (Mac)")
 
-# --- 5. PLAN-AUSGABE (Native Streamlit-Befehle) ---
+# --- 4. PLAN-AUSGABE ---
+
+# Druck-Hinweis im Hauptfenster (wird beim Drucken ausgeblendet)
+st.markdown("""
+<div class="print-hint" style="background-color: #f0f2f6; padding: 10px; border-radius: 5px; border: 1px solid #16a085; margin-bottom: 20px;">
+    <strong>🖨️ Druck-Hinweis:</strong> Drücken Sie <b>Strg + P</b>, um diesen Plan als PDF zu speichern oder zu drucken. 
+    <i>(Tipp: Deaktivieren Sie "Kopf- und Fußzeilen" in den Druckeinstellungen des Browsers, um die URL zu entfernen.)</i>
+</div>
+""", unsafe_allow_html=True)
 
 # Kopfzeile
-st.markdown("### 2 HANDS 4 PAWS | Ernährungsberatung", help=None)
+st.write(f"**2 HANDS 4 PAWS | Ernährungsberatung**")
 st.title(f"🐾 Ernährungsplan: {tier.get('name', 'Patient')}")
 st.write(f"**Erstellt am:** {date.today().strftime('%d.%m.%Y')}")
 st.divider()
 
-# Patient & Halter in zwei Spalten
+# Patient & Halter
 col1, col2 = st.columns(2)
 with col1:
     st.subheader("📋 Patientendaten")
@@ -77,11 +89,19 @@ with col2:
     if d_bis_an:
         st.write(f"**Gültig bis:** {d_bis.strftime('%d.%m.%Y')}")
 
-# Ration als Tabelle (st.table ist druckoptimiert)
-st.subheader("🥣 Tagesration")
+# Ration als Aufzählung (Saubere Formatierung der Zahlen)
+st.subheader("🥣 Tagesration - Zusammensetzung")
 if ration:
-    df_ration = pd.DataFrame(ration)[["Name", "Menge", "Einheit"]]
-    st.table(df_ration)
+    for item in ration:
+        try:
+            # Menge in eine ganze Zahl umwandeln, um Nachkommastellen zu entfernen
+            menge_sauber = int(float(item['Menge']))
+        except:
+            menge_sauber = item['Menge']
+            
+        st.markdown(f"* **{menge_sauber} {item['Einheit']}** {item['Name']}")
+else:
+    st.write("Keine Komponenten definiert.")
 
 # Nährstoff-Check
 st.subheader("📊 Nährstoff-Check")
@@ -94,4 +114,4 @@ if zusatz:
     st.write(f"**Zusätzlich:** {zusatz}")
 
 st.divider()
-st.caption("Dieser Plan wurde individuell erstellt. In den Druckeinstellungen des Browsers können Sie 'Kopf- und Fußzeilen' deaktivieren, um die URL zu entfernen.")
+st.caption("Dieser Plan wurde individuell für Ihr Tier erstellt. Bei Fragen wenden Sie sich bitte direkt an mich.")
