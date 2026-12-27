@@ -12,19 +12,30 @@ FILE_PATH = '/futtermittel_datenbank.csv'
 def get_db_from_dropbox():
     try:
         dbx = dropbox.Dropbox(oauth2_refresh_token=REFRESH_TOKEN, app_key=APP_KEY, app_secret=APP_SECRET)
-        _, res = dbx.files_download(FILE_PATH)
-        return pd.read_csv(BytesIO(res.content))
-    except:
+        metadata, res = dbx.files_download(FILE_PATH)
+        df = pd.read_csv(BytesIO(res.content))
+        
+        # --- DATEN-REINIGUNG (behebt das 'nan' Problem) ---
+        # Wir gehen alle Spalten durch und wandeln Kommas in Punkte um
+        for col in df.columns:
+            if col not in ["Name", "Kat", "Proteinsorte", "Zutatenliste", "Alleinfutter?"]:
+                df[col] = df[col].astype(str).str.replace(',', '.', regex=False)
+                df[col] = pd.to_numeric(df[col], errors='coerce').fillna(0)
+        return df
+    except Exception as e:
+        st.error(f"Fehler beim Laden der Dropbox-Daten: {e}")
         return None
+
 
 # --- DATEN-CHECK ---
 if 'futter_archiv' not in st.session_state or st.session_state.futter_archiv is None:
-    data = get_db_from_dropbox()
-    if data is not None:
-        st.session_state.futter_archiv = data
-    else:
-        # Falls Dropbox leer ist, erstellen wir eine leere Tabelle mit Ihren Spalten
-        st.session_state.futter_archiv = pd.DataFrame(columns=["Name", "Energie (kcal)", "Protein (g)", "Fett (g)"])
+    with st.spinner('Lade saubere Daten aus Dropbox...'):
+        data = get_db_from_dropbox()
+        if data is not None:
+            st.session_state.futter_archiv = data
+        else:
+            st.session_state.futter_archiv = pd.DataFrame()
+
 
 
 st.set_page_config(page_title="2 HANDS 4 PAWS - Klinische Rationsanalyse", layout="wide")
