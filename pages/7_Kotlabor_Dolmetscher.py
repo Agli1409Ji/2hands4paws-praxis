@@ -14,7 +14,7 @@ with tab1:
         st.subheader("📋 Patienten-Stammdaten")
         c1, c2, c3, c4 = st.columns(4)
         p_name = c1.text_input("Tiername")
-        h_name = c2.text_input("Tierhalter Name") # Neu hinzugefügt
+        h_name = c2.text_input("Tierhalter Name")
         p_art = c3.selectbox("Tierart", ["Hund", "Katze"])
         labor = c4.selectbox("Labor", ["Enterosan Vet", "Laboklin", "Vetscreen", "Sonstiges"])
         
@@ -66,57 +66,83 @@ with tab1:
 
     st.subheader("💡 Klinische Interpretation")
     
-    # pH-WERT
-    if ph > 7.0: st.error(f"🔴 pH-Wert ({ph}): Alkalisch. Verdacht auf Eiweißfäulnis & Ammoniakbelastung.")
+    # 1. pH-Wert & Flora
+    if ph > 7.0: st.error(f"🔴 pH-Wert ({ph}): Alkalisch. Verdacht auf Eiweißfäulnis & Ammoniakbelastung (Leberbelastung).")
     elif ph < 5.8: st.warning(f"🟡 pH-Wert ({ph}): Sauer. Verdacht auf Kohlenhydrat-Gärungsprozesse.")
     
-    # MIKROBIOM
-    if f_lakto != "Normal": st.info("🔵 Laktobazillen: Mangel schwächt die Barrierefunktion und Milieuansäuerung.")
-    if f_bifido != "Normal": st.info("🔵 Bifidobakterien: Mangel reduziert die Produktion kurzkettiger Fettsäuren (Butyrat) zur Kolonzyten-Versorgung.") # Neu hinzugefügt
-    if f_entero != "Normal": st.info("🔵 Enterokokken: Mangel reduziert die Stimulierung des sIgA.")
-    if "Erhöht" in f_clost: st.error("🔴 Clostridien: Fäulnisflora erhöht. Toxinbildung möglich.")
-    if f_pilz == "Positiv": st.error("🔴 Hefen/Pilze: Hinweis auf Dysbiose, oft nach AB-Gabe oder bei Immunschwäche.")
+    if f_lakto != "Normal": st.info("🔵 Laktobazillen vermindert: Mangel schwächt die Kolonisationsresistenz und Ansäuerung.")
+    if f_bifido != "Normal": st.info("🔵 Bifidobakterien vermindert: Reduzierte Butyrat-Produktion (Energie für Darmzellen).")
+    if f_entero != "Normal": st.info("🔵 Enterokokken vermindert: Reduzierte Immunstimulation des sIgA.")
     
-    # VERDAUUNG
+    if f_ecoli == "Erhöht": st.error("🔴 E. coli erhöht: Hinweis auf Dysbiose oder Belastung mit fäulnisaktiven Keimen.")
+    elif f_ecoli == "Vermindert": st.info("🔵 E. coli vermindert: Schwächung der physiologischen Flora & Barriere.")
+    
+    if "Erhöht" in f_clost: st.error("🔴 Clostridien erhöht: Fäulnisflora. Toxinbildung & Gasbildung belasten den Organismus.")
+    if f_hista == "Erhöht": st.warning("🟡 Histaminbildner erhöht: Risiko für Pseudoallergien und Histamin-Unverträglichkeit.")
+    if f_pilz == "Positiv": st.error("🔴 Hefen/Pilze: Hinweis auf starkes Ungleichgewicht, oft nach AB-Gabe.")
+
+    # 2. Verdauung
     if v_elast != "Normal (>200)": st.error(f"🔴 Pankreas-Elastase ({v_elast}): Verdacht auf exokrine Pankreasinsuffizienz.")
-    if v_rueck: st.warning(f"🟡 Rückstände ({', '.join(v_rueck)}): Malassimilation / Verdauungsschwäche.")
+    if v_rueck: st.warning(f"🟡 Verdauungsrückstände ({', '.join(v_rueck)}): Malassimilation / ungenügende Aufspaltung.")
+    if v_galle == "Erhöht (Verlustsyndrom)": st.error("🔴 Gallensäuren erhöht: Chologene Diarrhö durch Gallensäure-Verlustsyndrom.")
+
+    # 3. Pathogene Keime
+    for p in patho:
+        st.error(f"🔴 {p}: Pathogener Keim nachgewiesen. Entzündliche Reaktion & Ansteckungsgefahr!")
+
+    # 4. Parasitologie
+    if p_giard == "Positiv": st.error("🔴 Giardien positiv: Einzellerbefall. Beeinträchtigt Nährstoffaufnahme & Fettverdauung.")
+    if p_wurm: st.error(f"🔴 Wurmbefall ({', '.join(p_wurm)}): Parasitärer Reiz der Schleimhaut, Immunaktivierung.")
+    if p_krypto == "Positiv": st.error("🔴 Cryptosporidien positiv: Einzeller. Hartnäckiger Durchfallerreger.")
+    if p_tritri == "Positiv": st.error("🔴 Tritrichomonas foetus: Spezifischer Einzeller (Dickdarm-Symptomatik).")
+
+    # 5. Immunität & Entzündung
+    if "vermindert" in i_siga.lower(): st.error("🚨 sIgA vermindert: Erschöpfung der Schleimhautimmunität (Leaky-Gut Risiko).")
+    elif i_siga == "Erhöht": st.info("🟡 sIgA erhöht: Aktive immunologische Auseinandersetzung (Infekt/Parasiten).")
     
-    # IMMUN & DARM
-    if "vermindert" in i_siga.lower(): st.error("🚨 sIgA vermindert: Erschöpfung der Schleimhautimmunität (hohe Infektanfälligkeit).")
-    if "erhöht" in l_zonu.lower(): st.error("🚨 Zonulin erhöht: Starker Hinweis auf gestörte Darmbarriere (Leaky Gut).")
-    if "erhöht" in l_alpha.lower(): st.warning("⚠️ Alpha-1-Antitrypsin erhöht: Hinweis auf Entzündungen oder Proteinverlust.")
+    if e_calp == "Erhöht": st.error("🔴 Calprotectin erhöht: Aktive Entzündung in der Darmwand (IBD/CIE Verdacht).")
+    if e_lyso == "Erhöht": st.error("🔴 Lysozym erhöht: Hinweis auf akutes Entzündungsgeschehen / Immunzellumsatz.")
+    if e_pmn == "Erhöht": st.error("🔴 PMN-Elastase erhöht: Akuter Entzündungsmarker (Infektionsgeschehen).")
+    
+    if "erhöht" in l_zonu.lower(): st.error("🚨 Zonulin erhöht: Marker für 'Leaky Gut' (gesteigerte Permeabilität).")
+    if l_alpha == "Erhöht": st.error("🔴 Alpha-1-Antitrypsin erhöht: Verlust von Serumproteinen in das Darmlumen.")
 
 # --- TAB 2: THERAPIE-GERÜST ---
 with tab2:
     st.subheader("🩺 Strategisches Therapie-Gerüst")
     st.info("Dieses Gerüst passt sich automatisch den Befunden aus Tab 1 an.")
 
-    # Phase 1: Erregerbekämpfung
-    if p_giard == "Positiv" or p_wurm or patho:
-        with st.expander("📍 PHASE 1: Erregerbekämpfung & Hygiene", expanded=True):
-            st.markdown("**Fokus:** Beseitigung von Parasiten und pathogenen Keimen.")
-            st.write("- **Therapeutika:** Gezielte Antiparastika oder Kräuter (z.B. Kokosöl, Wermut), ggf. Schonkost.")
-            st.write("- **Hygiene:** Liegeplätze heiß waschen, Näpfe abkochen.")
+    # Logik-Check für die Phasen
+    has_parasiten = p_giard == "Positiv" or p_wurm or p_krypto == "Positiv" or p_tritri == "Positiv"
+    has_patho = len(patho) > 0
+    has_inflammation = e_calp == "Erhöht" or e_lyso == "Erhöht" or e_pmn == "Erhöht"
+    has_leakygut = "erhöht" in l_zonu.lower() or l_alpha == "Erhöht"
+    has_dysbiose = ph > 7.0 or f_lakto != "Normal" or "Erhöht" in f_clost
 
-    # Phase 2: Schleimhautschutz & Entzündungshemmung
-    if "Erhöht" in [e_calp, l_zonu, l_alpha] or i_siga != "Normal":
-        with st.expander("📍 PHASE 2: Schleimhautschutz & Barriere"):
-            st.markdown("**Fokus:** Beruhigung der Mukosa, Leaky Gut Management.")
-            st.write("- **Therapeutika:** Ulmenrinde, L-Glutamin, Zeolith/Huminsäuren (Toxinbindung).")
-            st.write("- **Ziel:** Entzündungswerte senken, Barriere schließen.")
+    # PHASE 1: Erregerbekämpfung
+    if has_parasiten or has_patho:
+        with st.expander("🚩 PHASE 1: Erreger- & Parasiten-Elimination", expanded=True):
+            st.markdown("**Fokus:** Bekämpfung von Giardien, Würmern oder pathogenen Keimen.")
+            st.write("**Vorschläge:** Gezielte Antibiose/Antiparasitika (Vet) ODER pflanzliche Alternativen (z.B. Kokosöl, Kräuterbuttermilch, spezielle Kräutermischungen).")
+            st.warning("Erst nach Abschluss dieser Phase ist ein stabiler Aufbau sinnvoll!")
 
-    # Phase 3: Milieu-Optimierung (pH-Wert)
-    if ph > 7.0 or ph < 5.8:
-        with st.expander("📍 PHASE 3: Milieu-Regulierung"):
-            st.markdown("**Fokus:** pH-Wert Korrektur für physiologische Flora.")
-            st.write("- **Bei alkalischem pH:** Reduktion von tierischem Protein, Einsatz von Laktulose oder Apfelpektin.")
-            st.write("- **Bei saurem pH:** Überprüfung der Kohlenhydrat-Verdaulichkeit.")
+    # PHASE 2: Schleimhautschutz & Entzündungshemmung
+    if has_inflammation or has_leakygut or has_parasiten:
+        with st.expander("🛡️ PHASE 2: Schleimhaut-Management & Barriereschutz", expanded=True):
+            st.markdown("**Fokus:** Entzündung lindern, Tight Junctions schließen, Muzinschicht stärken.")
+            st.write("**Vorschläge:** Ulmenrinde (Slippery Elm), L-Glutamin, Zeolith/Bentonit (Toxinbindung), Omega-3-Fettsäuren.")
 
-    # Phase 4: Mikrobiom-Aufbau (Symbiose)
-    with st.expander("📍 PHASE 4: Mikrobiom-Restaurierung (Symbiose-Lenkung)"):
-        st.markdown("**Fokus:** Ansiedlung der Zielkeime (Laktos, Bifidos, Enterokokken).")
-        st.write("- **Therapeutika:** Probiotika (z.B. Enterococcus faecium) & Präbiotika (Inulin, FOS).")
-        st.write("- **Hinweis:** Erst sinnvoll, wenn Milieu (Ph3) und Schleimhaut (Ph2) stabil sind.")
+    # PHASE 3: Milieu-Optimierung
+    if has_dysbiose:
+        with st.expander("🧪 PHASE 3: Milieu-Anpassung & pH-Wert Regulation", expanded=True):
+            st.markdown("**Fokus:** Ansäuerung des Milieus, Rückdrängung von Fäulnisflora.")
+            st.write("**Vorschläge:** Präbiotika (FOS/GOS), Apfelpektin, saure Milieu-Regulatoren, Proteinreduktion in der Fütterung.")
+
+    # PHASE 4: Mikrobiom-Aufbau (Probiotika)
+    with st.expander("🦠 PHASE 4: Aktiver Mikrobiom-Aufbau (Re-Popolisierung)", expanded=True):
+        st.markdown("**Fokus:** Ansiedlung erwünschter Keime (Laktobazillen, Bifidos, Enterokokken).")
+        st.write("**Vorschläge:** Multistamm-Probiotika, gezielte Einzelsubstrate je nach Mangel im Befund.")
 
     st.divider()
-    therapeutin_notes = st.text_area("🗒️ Eigene Anmerkungen für den Darmaufbau-Plan", placeholder="Hier können Sie Details notieren, die später in den Halter-Plan fließen...")
+    st.subheader("📝 Eigene therapeutische Anmerkungen")
+    therapeut_notes = st.text_area("Hier können Sie individuelle Notizen zum Fall speichern...", height=150)
