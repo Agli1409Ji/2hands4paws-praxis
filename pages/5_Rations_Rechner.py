@@ -1,8 +1,27 @@
 import streamlit as st
 import pandas as pd
-import numpy as np
+import dropbox
+from io import BytesIO
 
-# --- 1. KONFIGURATION & STYLING ---
+# --- NEU: DROPBOX-VERBINDUNG AUCH HIER AKTIVIEREN ---
+APP_KEY = 'c3fy03n6j1fv0sn'
+APP_SECRET = 'nd0goiztd27puke'
+REFRESH_TOKEN = 'FJI7CiBZMcUAAAAAAAAAAYFL6cFxlhSIcz42WaU4l8LberB6H5KV0tIrHycL8V_M'
+FILE_PATH = '/futtermittel_datenbank.csv'
+
+def get_db_from_dropbox():
+    try:
+        dbx = dropbox.Dropbox(oauth2_refresh_token=REFRESH_TOKEN, app_key=APP_KEY, app_secret=APP_SECRET)
+        _, res = dbx.files_download(FILE_PATH)
+        return pd.read_csv(BytesIO(res.content))
+    except:
+        return None
+
+# --- DATEN-CHECK ---
+# Falls die Datenbank noch nicht geladen ist, laden wir sie jetzt automatisch
+if 'df_futter' not in st.session_state or st.session_state.df_futter is None:
+    st.session_state.df_futter = get_db_from_dropbox()
+
 st.set_page_config(page_title="2 HANDS 4 PAWS - Klinische Rationsanalyse", layout="wide")
 
 st.markdown("""
