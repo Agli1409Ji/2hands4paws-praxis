@@ -3,7 +3,7 @@ import pandas as pd
 import dropbox
 from io import BytesIO
 
-# --- 1. DROPBOX ZUGRIFF FÜR DATENBANK-LOGIK ---
+# --- 1. DROPBOX LOGIK ---
 APP_KEY = 'c3fy03n6j1fv0sn'
 APP_SECRET = 'nd0goiztd27puke'
 REFRESH_TOKEN = 'FJI7CiBZMcUAAAAAAAAAAYFL6cFxlhSIcz42WaU4l8LberB6H5KV0tIrHycL8V_M'
@@ -15,87 +15,152 @@ def load_darm_db():
         _, res = dbx.files_download(FILE_PATH_DARM)
         return pd.read_csv(BytesIO(res.content))
     except:
-        return pd.DataFrame()
+        return pd.DataFrame(columns=["Kategorie", "Hersteller", "Produktname", "Inhaltsstoffe", "Standarddosierung", "Anmerkungen"])
 
-# --- 2. APP SETUP ---
+# --- 2. SETUP ---
 st.set_page_config(page_title="2 HANDS 4 PAWS - Mikrobiom-Manager", layout="wide")
-st.title("🔬 Mikrobiom-Analyse & Therapieplanung")
 
-# Datenbank laden
 if 'df_darm' not in st.session_state:
     st.session_state.df_darm = load_darm_db()
+
+st.title("🔬 Klinischer Mikrobiom-Manager")
 
 tab1, tab2, tab3 = st.tabs(["📊 Befunde eingeben", "💊 Therapie-Auswahl", "📝 Therapieplan erstellen"])
 
 # --- TAB 1: BEFUNDE ---
 with tab1:
-    col_t1, col_t2, col_t3 = st.columns(3)
-    with col_t1:
-        t_name = st.text_input("Tiername", placeholder="z.B. Luna")
-        t_art = st.selectbox("Tierart", ["Hund", "Katze"])
-    with col_t2:
-        h_name = st.text_input("Haltername")
-        t_alter = st.text_input("Alter")
-    with col_t3:
-        t_sex = st.selectbox("Geschlecht", ["Weiblich", "Weiblich (kastriert)", "Männlich", "Männlich (kastriert)"])
+    # Patientendaten
+    st.subheader("📋 Patientendaten")
+    c1, c2, c3, c4 = st.columns(4)
+    t_name = c1.text_input("Tiername")
+    h_name = c2.text_input("Haltername")
+    t_art = c3.selectbox("Tierart", ["Hund", "Katze"])
+    t_sex = c4.selectbox("Geschlecht", ["Weiblich", "Weiblich (kastriert)", "Männlich", "Männlich (kastriert)"])
+    
+    c1, c2 = st.columns(2)
+    t_alter = c1.text_input("Alter (z.B. 5 Jahre)")
+    labor = c2.selectbox("Labor", ["Enterosan", "Laboklin", "Vetscreen", "Sonstige"])
 
     st.divider()
-    
-    # Befund-Gruppen
-    with st.expander("🦠 Darmmikrobiom (z.B. Enterokokken, Laktobazillen, E.coli)"):
-        st.info("💡 Info: Verminderte Laktobazillen deuten oft auf ein Defizit im sauren Milieu hin.")
+
+    # Enterosan & Co Parameter Gruppen
+    exp1 = st.expander("🦠 Obligate Darmflora (Mikrobiom)")
+    with exp1:
+        col1, col2, col3 = st.columns(3)
+        ph_wert = col1.number_input("pH-Wert Stuhl", min_value=0.0, max_value=14.0, value=6.5, step=0.1)
+        if ph_wert > 7.0: st.warning("Zu alkalisch: Hinweis auf Dysbiose oder Proteinüberschuss.")
+        
+        st.write("**Aerobe Flora:**")
+        ent_spp = col1.selectbox("Enterococcus spp.", ["Normal", "Erhöht", "Vermindert"])
+        if ent_spp == "Vermindert": st.info("Info: Mangel an Enterokokken schwächt die lokale Immunabwehr.")
+        eco_spp = col2.selectbox("E. coli", ["Normal", "Erhöht", "Vermindert"])
+        
+        st.write("**Anaerobe Flora:**")
+        lak_spp = col1.selectbox("Lactobacillus spp.", ["Normal", "Erhöht", "Vermindert"])
+        if lak_spp == "Vermindert": st.info("Info: Hinweis auf instabiles Laktobazillen-Milieu (Ansäuerung fehlt).")
+        bif_spp = col2.selectbox("Bifidobacterium spp.", ["Normal", "Erhöht", "Vermindert"])
+        bact_spp = col3.selectbox("Bacteroides spp.", ["Normal", "Erhöht", "Vermindert"])
+
+    exp2 = st.expander("🧪 Schleimhautimmunität & Entzündung (Enterosan/Laboklin)")
+    with exp2:
+        c1, c2, c3 = st.columns(3)
+        siga = c1.selectbox("sekretorisches IgA (sIgA)", ["Normal", "Stark erhöht", "Erhöht", "Vermindert", "Stark vermindert"])
+        if "vermindert" in siga.lower(): st.warning("Schleimhautimmunität erschöpft (Leaky Gut Risiko).")
+        
+        calpro = c2.selectbox("Calprotectin", ["Normal", "Erhöht"])
+        if calpro == "Erhöht": st.error("Hinweis auf aktives Entzündungsgeschehen im Darm.")
+        
+        zonulin = c3.selectbox("Zonulin", ["Normal", "Erhöht"])
+        if zonulin == "Erhöht": st.error("Marker für gesteigerte Durchlässigkeit (Leaky Gut).")
+        
+        a1a = c1.selectbox("Alpha-1-Antitrypsin", ["Normal", "Erhöht"])
+
+    exp3 = st.expander("🥩 Verdauungsrückstände (Malassimilation)")
+    with exp3:
+        c1, c2, c3, c4 = st.columns(4)
+        fett = c1.selectbox("Fett im Stuhl", ["Normal", "Erhöht"])
+        protein = c2.selectbox("Eiweiß im Stuhl", ["Normal", "Erhöht"])
+        staerke = c3.selectbox("Stärke im Stuhl", ["Normal", "Erhöht"])
+        zucker = c4.selectbox("Zucker (reduzierende Subst.)", ["Normal", "Erhöht"])
+        if any(x == "Erhöht" for x in [fett, protein, staerke]): st.info("Hinweis auf Exokrine Pankreasinsuffizienz (EPI) oder mangelnde Kautätigkeit.")
+
+    exp4 = st.expander("🪱 Pathogene Keime & Parasiten")
+    with exp4:
         c1, c2 = st.columns(2)
-        m_ent = c1.selectbox("Enterococcus spp.", ["Normal", "Erhöht", "Vermindert"])
-        m_lak = c2.selectbox("Lactobacillus spp.", ["Normal", "Erhöht", "Vermindert"])
-        m_eco = c1.selectbox("E. coli", ["Normal", "Erhöht (Dysbiose)", "Vermindert"])
-        m_clo = c2.selectbox("Clostridium spp.", ["Normal", "Erhöht (Gasbildner)", "Vermindert"])
-
-    with st.expander("🚫 Pathogene Erreger & Entzündungen"):
-        st.selectbox("Salmonellen / Campylobacter", ["Negativ", "Positiv"])
-        st.number_input("Calprotectin (Entzündungswert) in µg/g", min_value=0.0, step=0.1)
-
-    with st.expander("🪱 Parasiten & Einzeller"):
-        st.multiselect("Befund Parasiten", ["Giardien", "Kokzidien", "Spulwürmer", "Hakenwürmer", "Peitschenwürmer"])
+        patho = c1.multiselect("Pathogene Erreger", ["Clostridium perfringens (Toxine)", "Salmonellen", "Campylobacter", "Yersinien"])
+        para = c2.multiselect("Parasiten / Einzeller", ["Giardien", "Kokzidien", "Kryptosporidien", "Wurmeier"])
 
 # --- TAB 2: THERAPIE-AUSWAHL ---
 with tab2:
-    st.subheader("Auswahl aus der Datenbank")
+    st.subheader("💊 Präparate aus Ihrer Datenbank wählen")
     if not st.session_state.df_darm.empty:
-        # Auswahl der Mittel direkt aus Ihrer Dropbox-Liste
         auswahl = st.multiselect(
-            "Präparate wählen", 
-            options=st.session_state.df_darm["Produktname"].tolist(),
-            help="Hier erscheinen alle Mittel, die Sie in Modul 1 gespeichert haben."
+            "Wählen Sie die Mittel für den Therapieplan:", 
+            options=st.session_state.df_darm["Produktname"].tolist()
         )
         
         selected_data = st.session_state.df_darm[st.session_state.df_darm["Produktname"].isin(auswahl)]
-        st.dataframe(selected_data[["Produktname", "Inhaltsstoffe", "Standarddosierung"]], use_container_width=True)
+        if not selected_data.empty:
+            st.write("### Ausgewählte Mittel - Details:")
+            st.table(selected_data[["Produktname", "Inhaltsstoffe", "Standarddosierung", "Anmerkungen"]])
     else:
-        st.warning("Keine Daten in der Darm-Datenbank gefunden.")
+        st.warning("⚠️ Darmaufbau-Datenbank ist leer. Bitte in Modul 1 Daten pflegen.")
 
-    anmerkung = st.text_area("Klinische Anmerkungen zur Therapie")
+    therapie_notiz = st.text_area("Zusätzliche klinische Anmerkungen (z.B. Fütterungshinweise)")
 
-# --- TAB 3: THERAPIEPLAN (DRUCKANSICHT) ---
+# --- TAB 3: THERAPIEPLAN ---
 with tab3:
-    st.subheader("Finaler Therapieplan")
+    st.subheader("📝 Finaler Therapieplan & Druckansicht")
     
-    if t_name:
-        st.markdown(f"### Therapieplan für **{t_name}**")
-        st.write(f"Halter: {h_name} | Tierart: {t_art}")
-        
-        # Beispiel für die Dosierungs-Eingabe
-        plan_daten = []
+    if t_name and auswahl:
+        # Erstellung der Eingabefelder für den Plan
+        plan_details = {}
         for produkt in auswahl:
-            col_p1, col_p2 = st.columns([2, 1])
-            dos = col_p1.text_input(f"Dosierung für {produkt}", placeholder="z.B. 1/2 Messlöffel 2x täglich")
-            dauer = col_p2.text_input(f"Dauer (Wochen)", key=f"dauer_{produkt}")
-            
-            # Info aus DB holen
-            info = st.session_state.df_darm[st.session_state.df_darm["Produktname"] == produkt]["Anmerkungen"].values[0]
-            plan_daten.append({"Mittel": produkt, "Dosierung": dos, "Dauer": dauer, "Wirkung": info})
+            st.markdown(f"**Plan für {produkt}:**")
+            c1, c2 = st.columns(2)
+            dosis = c1.text_input(f"Individuelle Dosierung ({produkt})", placeholder="z.B. 1/2 Messlöffel 2x tägl.")
+            dauer = c2.text_input(f"Dauer ({produkt})", placeholder="z.B. 4 Wochen")
+            plan_details[produkt] = {"dosis": dosis, "dauer": dauer}
+
+        st.divider()
         
-        if st.button("🖨️ Therapieplan für Druck aufbereiten"):
-            st.success("Plan bereit! Nutzen Sie 'Drucken' im Browser (Strg+P) für das PDF.")
-            # Hier könnte man eine schicke HTML-Tabelle für den Ausdruck generieren
-            for p in plan_daten:
-                st.info(f"**{p['Mittel']}** ({p['Dauer']} Wochen): {p['Dosierung']}\n\n*Wirkweise: {p['Wirkung']}*")
+        # Die Druckansicht
+        plan_html = f"""
+        <div style="padding:20px; border:2px solid #2c3e50; border-radius:10px; background-color: #f8f9fa;">
+            <h2 style="color:#2c3e50; text-align:center;">Therapieplan: Darmsanierung</h2>
+            <hr>
+            <p><strong>Tier:</strong> {t_name} ({t_art}) | <strong>Halter:</strong> {h_name}</p>
+            <p><strong>Befund-Zusammenfassung:</strong> Fokus auf {labor}-Ergebnisse.</p>
+            <table style="width:100%; border-collapse: collapse;">
+                <tr style="background-color:#2c3e50; color:white;">
+                    <th style="padding:10px; text-align:left;">Präparat</th>
+                    <th style="padding:10px; text-align:left;">Dosierung</th>
+                    <th style="padding:10px; text-align:left;">Dauer</th>
+                </tr>
+        """
+        
+        for prod in auswahl:
+            info = st.session_state.df_darm[st.session_state.df_darm["Produktname"] == prod].iloc[0]
+            plan_html += f"""
+                <tr>
+                    <td style="padding:10px; border-bottom:1px solid #ddd;"><strong>{prod}</strong><br><small>{info['Anmerkungen']}</small></td>
+                    <td style="padding:10px; border-bottom:1px solid #ddd;">{plan_details[prod]['dosis']}</td>
+                    <td style="padding:10px; border-bottom:1px solid #ddd;">{plan_details[prod]['dauer']}</td>
+                </tr>
+            """
+        
+        plan_html += f"""
+            </table>
+            <br>
+            <p><strong>Wichtige Hinweise:</strong> {therapie_notiz}</p>
+            <hr>
+            <p style="text-align:center; font-size:10px;">Erstellt mit 2 HANDS 4 PAWS - Mikrobiom-Manager</p>
+        </div>
+        """
+        
+        st.markdown(plan_html, unsafe_allow_html=True)
+        
+        if st.button("🖨️ Therapieplan fertiggestellt"):
+            st.success("Plan kann jetzt über die Browser-Druckfunktion (Strg+P) gedruckt werden.")
+    else:
+        st.info("Bitte geben Sie einen Tiernamen ein und wählen Sie mindestens ein Präparat in Tab 2.")
