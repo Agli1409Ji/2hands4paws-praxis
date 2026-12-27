@@ -146,3 +146,29 @@ with tab2:
     st.divider()
     st.subheader("📝 Eigene therapeutische Anmerkungen")
     therapeut_notes = st.text_area("Hier können Sie individuelle Notizen zum Fall speichern...", height=150)
+# --- DATENÜBERGABE AN MODUL 8 (Ganz am Ende der Datei einfügen) ---
+st.divider()
+if st.button("✅ BEFUND FÜR THERAPIEPLAN ÜBERNEHMEN", use_container_width=True):
+    st.session_state['last_analysis'] = {
+        "p_name": p_name,
+        "h_name": h_name,
+        "p_art": p_art,
+        "p_gew": p_gew,
+        "datum": str(datum),
+        "labor": labor,
+        "befunde": {
+            "ph": ph,
+            "giardien": p_giard,
+            "wuermer": p_wurm,
+            "siga": i_siga,
+            "zonulin": l_zonu,
+            "patho": patho,
+            "clostridien": f_clost,
+            "lakto": f_lakto,
+            "bifido": f_bifido,
+            "entero": f_entero,
+            "elastase": v_elast
+        },
+        "therapeut_notizen": therapeut_notes
+    }
+    st.success(f"Daten für {p_name} wurden zwischengespeichert! Sie können nun zu Modul 8 wechseln.")
