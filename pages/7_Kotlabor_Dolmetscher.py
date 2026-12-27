@@ -1,101 +1,122 @@
 import streamlit as st
 
 # --- SETUP ---
-st.set_page_config(page_title="2 HANDS 4 PAWS - Labordolmetscher", layout="wide")
+st.set_page_config(page_title="2 HANDS 4 PAWS - Labordolmetscher Pro", layout="wide")
 
-st.title("🔬 Kotlabor-Dolmetscher (Mikrobiom & Analyse)")
-st.markdown("Detaillierte Auswertung von Enterosan, Laboklin und Vetscreen Befunden.")
+st.title("🔬 Experten-Kotdolmetscher & Therapieplaner")
+st.markdown("Kombinierte Analyse für Enterosan Vet, Laboklin und Vetscreen Befunde.")
 
-# --- 1. PATIENTENDATEN ---
+# --- 1. VOLLSTÄNDIGES PATIENTENPROFIL (wie im Labordolmetscher) ---
 with st.container(border=True):
-    st.subheader("📋 Patientendaten")
+    st.subheader("📋 Patienten-Stammdaten")
     c1, c2, c3, c4 = st.columns(4)
-    p_name = c1.text_input("Tiername", placeholder="z.B. Luna")
+    p_name = c1.text_input("Tiername")
     h_name = c2.text_input("Haltername")
     p_art = c3.selectbox("Tierart", ["Hund", "Katze"])
-    p_sex = c4.selectbox("Geschlecht", ["Weiblich", "Weiblich (kastriert)", "Männlich", "Männlich (kastriert)"])
+    p_sex = c4.selectbox("Geschlecht", ["Weiblich", "Weiblich (kastr.)", "Männlich", "Männlich (kastr.)"])
     
-    c1, c2, c3 = st.columns(3)
-    p_alter = c1.text_input("Alter (z.B. 4 Jahre)")
-    labor = c2.selectbox("Durchführendes Labor", ["Enterosan Vet", "Laboklin", "Vetscreen", "Sonstiges"])
-    datum = c3.date_input("Untersuchungsdatum")
-
-st.divider()
-
-# --- 2. BEFUND-EINGABE & DOLMETSCHER ---
-
-# Gruppe A: Obligates Mikrobiom
-with st.expander("🦠 Darmmikrobiom (Obligate Flora)", expanded=True):
-    st.write("**Aerobe Flora & Anaerobe Schlüsselkeime**")
-    col1, col2, col3 = st.columns(3)
-    
-    ph_wert = col1.number_input("pH-Wert (Stuhl)", min_value=0.0, max_value=14.0, value=6.5, step=0.1)
-    if ph_wert > 7.0: st.warning("⚠️ **pH-Wert zu hoch:** Hinweis auf Proteinüberschuss, mangelnde Ansäuerung oder Dysbiose (Fäulnisflora).")
-    if ph_wert < 5.5: st.warning("⚠️ **pH-Wert zu niedrig:** Hinweis auf Kohlenhydrat-Gärungsprozesse.")
-
-    lakto = col2.selectbox("Lactobacillus spp.", ["Normal", "Erhöht", "Vermindert", "Stark vermindert"])
-    if "vermindert" in lakto.lower(): st.info("ℹ️ **Laktobazillen:** Wichtig für das saure Milieu. Mangel begünstigt Fehlbesiedlungen.")
-
-    bifido = col3.selectbox("Bifidobacterium spp.", ["Normal", "Erhöht", "Vermindert", "Stark vermindert"])
-    
-    enterok = col1.selectbox("Enterococcus spp.", ["Normal", "Erhöht", "Vermindert"])
-    if enterok == "Vermindert": st.info("ℹ️ **Enterokokken:** Wichtig für die lokale Immunmodulation (sIgA-Stimulation).")
-    
-    ecoli = col2.selectbox("E. coli (physiologisch)", ["Normal", "Erhöht", "Vermindert"])
-    clost = col3.selectbox("Clostridium spp. (Gasbildner)", ["Normal", "Erhöht", "Stark erhöht"])
-    if "erhöht" in clost.lower(): st.warning("⚠️ **Clostridien:** Hinweis auf proteolytische Fäulnisprozesse oder mangelnde Proteinverdauung.")
-
-# Gruppe B: Schleimhaut & Immunsystem (ENTEROSAN Spezial)
-with st.expander("🧪 Schleimhautimmunität & Entzündungsparameter"):
-    c1, c2, c3 = st.columns(3)
-    
-    siga = c1.selectbox("sekretorisches IgA (sIgA)", ["Normal", "Erhöht", "Stark erhöht", "Vermindert", "Stark vermindert"])
-    if "vermindert" in siga.lower(): st.error("🚨 **sIgA Mangel:** Schleimhautimmunität erschöpft. Hohes Risiko für Infekte & Allergien.")
-    if "erhöht" in siga.lower(): st.info("ℹ️ **sIgA Erhöht:** Aktive Auseinandersetzung des Immunsystems mit Erregern.")
-
-    zonulin = c2.selectbox("Zonulin (Leaky Gut Marker)", ["Normal", "Erhöht", "Stark erhöht"])
-    if "erhöht" in zonulin.lower(): st.error("🚨 **Zonulin Erhöht:** Verdacht auf 'Leaky Gut' (gesteigerte Durchlässigkeit der Darmbarriere).")
-
-    calpro = c3.selectbox("Calprotectin / EPX", ["Normal", "Erhöht"])
-    if calpro == "Erhöht": st.error("🚨 **Calprotectin:** Hinweis auf aktives, entzündliches Geschehen in der Mukosa.")
-
-    a1a = c1.selectbox("Alpha-1-Antitrypsin", ["Normal", "Erhöht"])
-    if a1a == "Erhöht": st.warning("⚠️ **Alpha-1-Antitrypsin:** Proteinverlust in das Darmlumen (Entzündung/Permeabilität).")
-
-# Gruppe C: Verdauungsleistung
-with st.expander("🥩 Verdauungsrückstände (Malassimilation)"):
-    st.write("Rückstände im Stuhl geben Hinweise auf Pankreas oder Galle:")
     c1, c2, c3, c4 = st.columns(4)
-    fett = c1.selectbox("Fett", ["Normal", "Erhöht"])
-    prot = c2.selectbox("Protein", ["Normal", "Erhöht"])
-    stae = c3.selectbox("Stärke", ["Normal", "Erhöht"])
-    zuck = c4.selectbox("Zucker", ["Normal", "Erhöht"])
-    
-    pank = st.selectbox("Pankreas-Elastase", ["Normal (>200)", "Grenzwertig (100-200)", "Mangel (<100)"])
-    if pank == "Mangel (<100)": st.error("🚨 **EPI:** Verdacht auf Exokrine Pankreasinsuffizienz.")
+    p_alter = c1.text_input("Alter")
+    p_gew = c2.number_input("Gewicht (kg)", min_value=0.0, step=0.1)
+    labor = c3.selectbox("Labor-Quelle", ["Enterosan Vet", "Laboklin", "Vetscreen", "Sonstiges/Fremdbefund"])
+    datum = c4.date_input("Befund-Datum")
 
-# Gruppe D: Pathogene & Parasiten
-with st.expander("🚫 Pathogene Keime & Parasiten"):
-    col1, col2 = st.columns(2)
-    patho = col1.multiselect("Pathogene Erreger (Bakteriologie)", 
-                            ["Salmonellen", "Campylobacter", "Yersinien", "Clostridium perfringens (Enterotoxin)", "Clostridium difficile (Toxin A/B)"])
-    if patho: st.error(f"🚨 **ACHTUNG:** Nachweis von pathogenen Erregern: {', '.join(patho)}")
-    
-    para = col2.multiselect("Parasitologie / Einzeller", 
-                           ["Giardien", "Kokzidien", "Kryptosporidien", "Wurmeier (Spulwurm)", "Wurmeier (Hakenwurm)", "Peitschenwürmer"])
-
-# --- 3. ZUSAMMENFASSUNG & SPEICHERN ---
 st.divider()
-st.subheader("📝 Zusammenfassende Beurteilung")
-beurteilung = st.text_area("Klinische Interpretation des Befundes für den Halter:")
 
-if st.button("💾 Analyse lokal zwischenspeichern", use_container_width=True):
-    # Hier könnte man die Daten in den st.session_state legen, damit Modul 8 darauf zugreifen kann
-    st.session_state.letzter_befund = {
-        "tier": p_name,
-        "ph": ph_wert,
-        "siga": siga,
-        "zonulin": zonulin,
-        "beurteilung": beurteilung
-    }
-    st.success(f"Analyse für {p_name} wurde für den Therapieplaner vorgemerkt!")
+# --- 2. BEFUND-ERFASSUNG (Struktur nach Enterosan-Antrag) ---
+st.subheader("📊 Befund-Parameter")
+col_a, col_b = st.columns(2)
+
+with col_a:
+    with st.expander("🧫 Kotflora (Mikrobiom) & pH", expanded=True):
+        ph_wert = st.number_input("pH-Wert", value=6.5, step=0.1, help="Hund normal: 6.0-6.8 | Katze normal: 6.0-7.0")
+        f_lakto = st.selectbox("Laktobazillen", ["Normal", "Vermindert", "Stark vermindert"])
+        f_bifido = st.selectbox("Bifidobakterien", ["Normal", "Vermindert"])
+        f_entero = st.selectbox("Enterokokken", ["Normal", "Vermindert", "Stark vermindert"])
+        f_ecoli = st.selectbox("E. coli (physiologisch)", ["Normal", "Erhöht", "Vermindert"])
+        f_clost = st.selectbox("Clostridien (Gasbildner)", ["Normal", "Erhöht", "Stark erhöht"])
+        f_pilze = st.selectbox("Pilze/Hefen", ["Negativ", "Positiv"])
+        f_hista = st.selectbox("Histaminbildner", ["Normal", "Erhöht"])
+
+    with st.expander("🥩 Verdauungsparameter & Malassimilation"):
+        v_rueck = st.multiselect("Rückstände", ["Fett im Stuhl", "Eiweiß im Stuhl", "Stärke im Stuhl", "Zucker (red. Substanz)"])
+        v_elast = st.selectbox("Pankreas-Elastase 1 (Hund)", ["Normal (>200)", "Grenzwertig (100-200)", "Mangel (<100)"])
+        v_galle = st.selectbox("Gallensäuren", ["Normal", "Erhöht (Verlustsyndrom)"])
+
+    with st.expander("🧬 Enteritiserreger (PCR/Antigen)"):
+        st.info("Spezifische Erreger laut Laboklin/Enterosan")
+        erreger = st.multiselect("Befund positiv für:", 
+            ["Salmonellen/Shigellen", "Yersinia spp.", "Campylobacter spp.", "Clostridioides difficile Toxine", "Clostridium perfringens Enterotoxin", "Felines Coronavirus (PCR)"])
+
+with col_b:
+    with st.expander("🪱 Parasitologie", expanded=True):
+        st.write("**Parasiten & Einzeller**")
+        p_wurm = st.multiselect("Wurmbefund", ["Spulwürmer", "Hakenwürmer", "Peitschenwürmer", "Bandwürmer", "Lungenwürmer"])
+        p_giard = st.selectbox("Giardia duodenalis", ["Negativ", "Positiv"])
+        p_krypto = st.selectbox("Cryptosporidien", ["Negativ", "Positiv"])
+        p_tritri = st.selectbox("Tritrichomonas foetus", ["Negativ", "Positiv"])
+
+    with st.expander("🛡️ Lokale Immunität & Entzündung"):
+        i_siga = st.selectbox("sekretorisches IgA (sIgA)", ["Normal", "Erhöht", "Vermindert", "Stark vermindert"])
+        e_calpro = st.selectbox("Calprotectin / EPX", ["Normal", "Erhöht"])
+        e_pmn = st.selectbox("PMN-Elastase", ["Normal", "Erhöht"])
+        e_lyso = st.selectbox("Lysozym", ["Normal", "Erhöht"])
+
+    with st.expander("🧱 Leaky Gut / Barriere"):
+        l_zonulin = st.selectbox("Zonulin", ["Normal", "Erhöht", "Stark erhöht"])
+        l_alpha = st.selectbox("Alpha-1-Antitrypsin", ["Normal", "Erhöht"])
+
+st.divider()
+
+# --- 3. KLINISCHE INTERPRETATION & LOGIK ---
+st.subheader("💡 Klinische Auswertung")
+
+tips = []
+prio_1_parasiten = False
+prio_2_leaky = False
+
+# Logik-Prüfung
+if p_giard == "Positiv" or p_wurm or p_krypto == "Positiv":
+    prio_1_parasiten = True
+    tips.append("🚨 **PRIORITÄT 1:** Akuter Parasitenbefall festgestellt. Erstbehandlung der Erreger zwingend erforderlich vor vollem Mikrobiom-Aufbau.")
+
+if "Erhöht" in [l_zonulin, l_alpha]:
+    prio_2_leaky = True
+    tips.append("🧱 **Leaky Gut Verdacht:** Barrierestörung nachgewiesen. Schleimhautschutz (z.B. Ulmenrinde, Huminstoffe) priorisieren.")
+
+if ph_wert > 7.0:
+    tips.append("🧪 **pH-Wert alkalisch:** Verdacht auf Proteinüberschuss oder Fäulnisflora. Ggf. Proteinzufuhr prüfen.")
+
+if f_lakto != "Normal" or f_bifido != "Normal":
+    tips.append("🦠 **Dysbiose:** Mangel an Ansäuerungsflora. Milieuregulation erforderlich.")
+
+if i_siga == "Stark vermindert":
+    tips.append("🛡️ **Immunerschöpfung:** sIgA Mangel weist auf chronische Überlastung der Darmschleimhaut hin.")
+
+for tip in tips:
+    st.write(tip)
+
+st.divider()
+
+# --- 4. ZUSAMMENFASSENDE BEURTEILUNG & THERAPIEGERÜST ---
+st.subheader("📋 Zusammenfassende Beurteilung & Therapie-Fahrplan")
+
+# Dynamisches Gerüst basierend auf Befund
+st.write("### Empfohlener Phasenplan (Vorschlag)")
+
+if prio_1_parasiten:
+    st.info("**Phase 1: Erregerbekämpfung & Milieu**\n- Gezielte Therapie gegen Parasiten\n- Parallel: Huminstoffe zur Toxinbindung\n- Schonkost")
+    st.info("**Phase 2: Schleimhaut & Barriere**\n- Fokus auf Leaky Gut (Zonulin-Korrektur)\n- sIgA Stimulation")
+else:
+    st.info("**Phase 1: Milieuregulation & Barriere**\n- pH-Wert Korrektur\n- Schleimhautschutz")
+
+st.info("**Phase 3: Mikrobiom-Aufbau (Re-Popolierung)**\n- Gabe von Pro- und Präbiotika nach Befund")
+
+# --- 5. THERAPEUTEN-NOTIZEN ---
+st.divider()
+therapeuten_notiz = st.text_area("🗒️ Eigene Anmerkungen zum Darmaufbau-Plan", 
+    placeholder="Hier können Sie individuelle Dosierungen, Zeitpläne (z.B. 4 Wochen Ulmenrinde, danach Symbiopet) oder Rückfragen an den Halter notieren...",
+    height=200)
+
+if st.button("📄 Auswertung für Druckansicht aufbereiten"):
+    st.success("Befund wurde für die Druckansicht generiert (Funktion in Arbeit).")
