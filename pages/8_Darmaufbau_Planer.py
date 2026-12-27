@@ -21,38 +21,24 @@ def load_darm_db():
 # --- SETUP & DRUCK-OPTIMIERUNG ---
 st.set_page_config(page_title="2 HANDS 4 PAWS - Aufbauplaner", layout="wide")
 
-# Verbessertes CSS für sauberen Druck über mehrere Seiten
 st.markdown("""
 <style>
     @media print {
-        /* Sidebar, Header und Tab-Navigation komplett weg */
+        header[data-testid="stHeader"], 
         section[data-testid="stSidebar"], 
-        header[data-testid="stHeader"],
-        div[data-testid="stTabs"] nav {
+        div[data-testid="stTabs"] nav,
+        .stTabs [role="tablist"],
+        h1:first-of-type,
+        button, 
+        [data-testid="stActionButton"] {
             display: none !important;
         }
-        /* Container-Anpassung für volle Breite und Seitenumbruch */
-        .main .block-container {
-            padding: 0 !important;
-            margin: 0 !important;
-        }
-        div[data-testid="stExpander"] {
-            border: none !important;
-            page-break-inside: avoid !important;
-        }
-        .stMarkdown, p, h1, h2, h3 {
-            page-break-inside: auto !important;
-        }
-        /* Verhindert, dass der Inhalt abgeschnitten wird */
-        body, .main, .stApp {
-            overflow: visible !important;
-            height: auto !important;
-        }
+        .main .block-container { padding-top: 0 !important; margin-top: 0 !important; }
+        div[data-testid="stExpander"] { border: 1px solid #eee !important; page-break-inside: avoid !important; }
     }
 </style>
 """, unsafe_allow_html=True)
 
-# Daten aus Modul 7 abrufen
 if 'last_analysis' not in st.session_state:
     st.warning("⚠️ Keine Daten gefunden. Bitte Befund in Modul 7 zuerst 'übernehmen'.")
     st.stop()
@@ -60,14 +46,42 @@ if 'last_analysis' not in st.session_state:
 data = st.session_state['last_analysis']
 df_med = load_darm_db()
 
-st.title(f"📝 Darmaufbau-Plan: {data['p_name']}")
-
-tab1, tab2 = st.tabs(["🛠️ Therapieplanung (Phasen)", "🖨️ Druckansicht & Export"])
-
-# --- TAB 1: PHASEN-PLANUNG (Befüllung) ---
-with tab1:
-    st.info(f"Patient: {data['p_name']} | Halter: {data['h_name']} | Gewicht: {data['p_gew']} kg")
+# --- AUTOMATISCHE ZUSAMMENFASSUNG LOGIK ---
+def generate_owner_summary(d):
+    b = d['befunde']
+    text = []
     
+    # pH & Flora
+    if b['ph'] > 7.0: text.append("Das Darmmilieu ist zu alkalisch, was unerwünschte Fäulnisbakterien begünstigt.")
+    if b['lakto'] != "Normal" or b['bifido'] != "Normal": text.append("Wichtige schützende Milchsäurebakterien sind vermindert, was die natürliche Abwehrkraft des Darms schwächt.")
+    if "Erhöht" in b['clostridien']: text.append("Es zeigt sich eine erhöhte Belastung mit Gasbildnern (Clostridien).")
+    
+    # Parasiten / Erreger
+    if b['giardien'] == "Positiv": text.append("Es wurde ein Befall mit Giardien festgestellt, der die Dünndarmschleimhaut belastet.")
+    if b['wuermer']: text.append(f"Es liegt ein Wurmbefall vor ({', '.join(b['wuermer'])}).")
+    if b['patho']: text.append("Es wurden krankmachende Keime nachgewiesen, die das Immunsystem fordern.")
+    
+    # Barriere & Entzündung
+    if "erhöht" in b['zonulin'].lower(): text.append("Es gibt Hinweise auf eine durchlässige Darmschleimhaut (Leaky Gut).")
+    if "vermindert" in b['siga'].lower(): text.append("Die lokale Immunabwehr der Darmschleimhaut ist aktuell geschwächt.")
+    
+    # Verdauung
+    if "Mangel" in b['elastase']: text.append("Die Bauchspeicheldrüse arbeitet aktuell nicht mit voller Kraft.")
+
+    if not text: return "Der Befund zeigt ein weitgehend stabiles Bild, wir unterstützen den Darm präventiv."
+    return " ".join(text)
+
+st.title(f"📝 Darmaufbau-Plan: {data['p_name']}")
+tab1, tab2 = st.tabs(["🛠️ Therapieplanung", "🖨️ Druckansicht & Export"])
+
+with tab1:
+    st.info(f"Patient: {data['p_name']} | Halter: {data['h_name']}")
+    
+    # Automatischer Vorschlag, aber editierbar
+    default_summary = generate_owner_summary(data)
+    auswertung_halter = st.text_area("📋 Zusammenfassung für den Besitzer (Vorschlag wurde generiert):", 
+                                     value=default_summary, height=120)
+
     phasen_titel = [
         "🚩 PHASE 1: Erreger- & Parasiten-Elimination",
         "🛡️ PHASE 2: Schleimhaut-Management & Barriereschutz",
@@ -75,78 +89,56 @@ with tab1:
         "🦠 PHASE 4: Aktiver Mikrobiom-Aufbau (Re-Popolisierung)"
     ]
 
-    all_selected_details = {} # Speicher für Tab 2
-
+    plan_storage = {}
     for idx, titel in enumerate(phasen_titel):
         with st.expander(titel, expanded=True):
-            selected_meds = st.multiselect(f"Präparate für {titel}:", 
-                                            options=df_med["Produktname"].tolist(), 
-                                            key=f"ph_sel_{idx}")
-            
+            selected = st.multiselect(f"Mittel für {titel}:", options=df_med["Produktname"].tolist(), key=f"s_{idx}")
             phase_list = []
-            for med in selected_meds:
+            for med in selected:
+                row = df_med[df_med["Produktname"] == med].iloc[0]
                 with st.container(border=True):
-                    row = df_med[df_med["Produktname"] == med].iloc[0]
                     c1, c2, c3 = st.columns([2,1,1])
                     c1.write(f"**{med}**")
-                    dos = c2.text_input("Dosierung", value=str(row['Standarddosierung']), key=f"d_{idx}_{med}")
+                    dos = c2.text_input("Dosierung", value=row['Standarddosierung'], key=f"d_{idx}_{med}")
                     dur = c3.text_input("Dauer", value="4 Wochen", key=f"w_{idx}_{med}")
-                    hinweis = st.text_input("Indiv. Hinweis für Halter", key=f"h_{idx}_{med}")
-                    
-                    phase_list.append({
-                        "name": med,
-                        "dosierung": dos,
-                        "dauer": dur,
-                        "hinweis": hinweis,
-                        "wirkung": row['Anmerkungen'] # Hier ziehen wir die Anmerkung!
-                    })
-            all_selected_details[titel] = phase_list
+                    hinweis = st.text_input("Hinweis für Halter", key=f"h_{idx}_{med}")
+                    phase_list.append({"Name": med, "Dosierung": dos, "Dauer": dur, "Wirkung": row['Anmerkungen'], "Hinweis": hinweis})
+            plan_storage[titel] = phase_list
 
-    st.divider()
-    abschlusstext = st.text_area("Abschließende Hinweise für den Tierhalter:", 
-                                 value="Bei Verschlechterung oder Unverträglichkeit bitte sofort melden.")
+    notizen_ende = st.text_area("📝 Zusätzliche allgemeine Hinweise:", value="Bei Verschlechterung oder Unverträglichkeit bitte sofort melden.")
 
-# --- TAB 2: DRUCKANSICHT (Reinigung von UI-Elementen) ---
 with tab2:
     st.markdown(f"## 🐾 Darmaufbau-Plan für {data['p_name']}")
     
-    # Patienten-Header
     with st.container(border=True):
-        col1, col2 = st.columns(2)
-        col1.write(f"**Tierhalter:** {data['h_name']}")
-        col1.write(f"**Tierart:** {data['p_art']} | **Gewicht:** {data['p_gew']} kg")
-        col2.write(f"**Datum:** {data['datum']}")
-        col2.write(f"**Labor:** {data['labor']}")
+        c1, c2 = st.columns(2)
+        c1.markdown(f"**Tierhalter:** {data['h_name']}\n\n**Tier:** {data['p_art']} | **Gewicht:** {data['p_gew']} kg")
+        c2.markdown(f"**Datum:** {data['datum']}\n\n**Labor:** {data['labor']}")
 
-    # Befund-Zusammenfassung
-    st.markdown("### 🔍 Befund-Kurzübersicht")
-    b = data['befunde']
-    c1, c2, c3 = st.columns(3)
-    c1.write(f"**pH-Wert:** {b['ph']}")
-    c1.write(f"**Giardien:** {b['giardien']}")
-    c2.write(f"**sIgA:** {b['siga']}")
-    c2.write(f"**Zonulin:** {b['zonulin']}")
-    c3.write(f"**Würmer:** {', '.join(b['wuermer']) if b['wuermer'] else 'Negativ'}")
+    st.subheader("🔍 Einschätzung der Situation")
+    col_a, col_b = st.columns([1, 2])
+    with col_a:
+        st.write(f"**pH-Wert:** {data['befunde']['ph']}")
+        st.write(f"**Giardien:** {data['befunde']['giardien']}")
+        st.write(f"**Schleimhaut:** {data['befunde']['siga']}")
+    with col_b:
+        st.markdown(f"*Bereitschaftsanalyse:* \n\n {auswertung_halter}")
 
     st.divider()
-    st.markdown("### 💊 Ihr individueller Therapieplan")
+    st.subheader("💊 Ihr individueller Therapieplan")
 
-    # Phasen-Ausgabe
-    for titel, meds in all_selected_details.items():
+    for phase, meds in plan_storage.items():
         if meds:
-            st.markdown(f"#### {titel}")
+            st.markdown(f"### {phase}")
             for m in meds:
                 with st.container(border=True):
-                    st.write(f"➡️ **{m['name']}** ({m['dauer']})")
-                    st.write(f"**Dosierung:** {m['dosierung']}")
-                    st.write(f"**Wirkung:** {m['wirkung']}")
-                    if m['hinweis']:
-                        st.info(f"Hinweis: {m['hinweis']}")
-    
-    st.markdown("---")
-    st.markdown("### 📝 Zusätzliche Anmerkungen")
-    st.write(abschlusstext)
-    
+                    st.markdown(f"**➔ {m['Name']}** ({m['Dauer']})")
+                    st.write(f"**Dosierung:** {m['Dosierung']}")
+                    st.write(f"**Wirkung:** {m['Wirkung']}")
+                    if m['Hinweis']:
+                        st.info(f"Hinweis: {m['Hinweis']}")
+
+    st.divider()
+    st.subheader("📝 Zusätzliche Hinweise")
+    st.write(notizen_ende)
     st.caption("Dieser Plan wurde individuell auf Basis der Laborergebnisse erstellt.")
-    
-    st.button("🖨️ Drucken / Als PDF speichern", on_click=None, help="Nutzen Sie danach Strg+P oder Cmd+P zum Drucken.")
