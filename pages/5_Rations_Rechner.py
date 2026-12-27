@@ -18,9 +18,14 @@ def get_db_from_dropbox():
         return None
 
 # --- DATEN-CHECK ---
-# Falls die Datenbank noch nicht geladen ist, laden wir sie jetzt automatisch
-if 'df_futter' not in st.session_state or st.session_state.df_futter is None:
-    st.session_state.df_futter = get_db_from_dropbox()
+if 'futter_archiv' not in st.session_state or st.session_state.futter_archiv is None:
+    data = get_db_from_dropbox()
+    if data is not None:
+        st.session_state.futter_archiv = data
+    else:
+        # Falls Dropbox leer ist, erstellen wir eine leere Tabelle mit Ihren Spalten
+        st.session_state.futter_archiv = pd.DataFrame(columns=["Name", "Energie (kcal)", "Protein (g)", "Fett (g)"])
+
 
 st.set_page_config(page_title="2 HANDS 4 PAWS - Klinische Rationsanalyse", layout="wide")
 
@@ -75,9 +80,6 @@ if 'nut_settings' not in st.session_state:
 # --- 4. UI ---
 st.title("⚖️ Klinische Rationsanalyse & Datentransfer")
 
-if 'futter_archiv' not in st.session_state or st.session_state.futter_archiv.empty:
-    st.warning("⚠️ Bitte laden Sie zuerst die Datenbank in Modul 4.")
-    st.stop()
 
 tab_plan, tab_analyse, tab_ref = st.tabs(["🥣 Tier & Ration", "📊 Nährstoff-Check", "⚙️ Bedarfsparameter"])
 
